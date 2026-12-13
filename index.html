@@ -6,7 +6,10 @@
 <meta name="theme-color" content="#07040f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Caracas Highway - Petare a Plaza Venezuela</title>
+<title>El Dardo 72: Caracas Highway</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root { --cyan:#19e8ff; --orange:#ff8a1f; --yellow:#ffd21f; --ink:#07040f; --text:#e9e4ff; }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
@@ -1319,6 +1322,9 @@ resize(); syncMute(); showMenu();
 requestAnimationFrame(frame);
 
 })();
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
