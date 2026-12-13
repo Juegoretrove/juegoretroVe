@@ -1,5 +1,5 @@
 // Modo sin internet. Si hay red se usa la versión nueva; si no, la guardada.
-const CACHE = 'dardo72-v6';
+const CACHE = 'dardo72-v7';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'privacidad.html', 'splash.jpg',
   'audios/Ciclistas%20%20Derrumbe.mp3', 'audios/Telef%C3%A9rico%20%20Marip%C3%A9rez.mp3'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

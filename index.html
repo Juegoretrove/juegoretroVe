@@ -101,7 +101,7 @@ const LEN = 4400;                     // longitud del nivel (unas 90 s)
 // shifts = [posición, +1/-1 carril]; narrowAt = dónde empieza el estrechamiento.
 const LEVELS = {
   1: {
-    name: 'PETARE - PLAZA VZLA', finish: 'TERMINAL LA BANDERA', queueFrom: 'PETARE', pedQ: [0.035, 0.14, 0.85], trucks: false,
+    name: 'PETARE - PLAZA VZLA', finish: 'TERMINAL LA BANDERA', prize: { row: 'Arepa de mechada', text: 'LA DE MECHADA!' },queueFrom: 'PETARE', pedQ: [0.035, 0.14, 0.85], trucks: false,
     shifts: [[LEN * 0.25 + 30, 1], [LEN * 0.8 + 30, -1]], narrowAt: LEN * 0.8 + 30,
     sectors: [
       { from: 0,    name: 'PETARE',          tag: 'PET', v: [42, 46], c: [28, 31], gap: [1.35, 1.12] },
@@ -111,7 +111,7 @@ const LEVELS = {
     notes: [null, '¡AMPLÍA A 4 CARRILES!', 'CURVAS PELIGROSAS', '¡REDUCE A 3 CARRILES!']
   },
   2: {
-    name: 'COTA MIL', finish: 'TELEFÉRICO MARIPÉREZ', queueFrom: 'EL MARQUÉS', pedQ: [], trucks: true,
+    name: 'COTA MIL', finish: 'TELEFÉRICO MARIPÉREZ', prize: { row: 'Fresas con crema', text: 'LAS FRESAS CON CREMA!' },queueFrom: 'EL MARQUÉS', pedQ: [], trucks: true,
     shifts: [[LEN * 0.45, -1], [LEN * 0.62, 1]], narrowAt: LEN * 0.45,
     cue: { at: 0.41, file: 'Ciclistas  Derrumbe.mp3', a: '¡DERRUMBE!', b: 'CICLISTAS Y CURVAS' },
     arrive: 'Teleférico  Maripérez.mp3',
@@ -721,8 +721,8 @@ function update(dt) {
   if (state === 'finish') {
     G.pd += (6 + G.stateT * 26) * dt;
     if (Math.random() < dt * 26) burst(rnd(-5, 5), rnd(3, 7), rnd(ZP + 2, ZP + 22), 8, [C.cyan, C.yellow, C.pink, C.orange, '#fff'], 6, 0.28, 1.4);
-    if (level === 1 && !G.prized && G.stateT > 2.2) { G.prized = true; G.banner = null; audio.fx('life'); vibrate([40, 40, 120]); }
-    if (G.stateT > (level === 1 ? 6 : 2.3)) showComplete();   // en el nivel 1 hay tiempo para ver el premio
+    if (L.prize && !G.prized && G.stateT > 2.2) { G.prized = true; G.banner = null; audio.fx('life'); vibrate([40, 40, 120]); }
+    if (G.stateT > (L.prize ? (L.arrive ? 7 : 6) : 2.3)) showComplete();   // tiempo para ver el premio (y oír la llegada)
   }
   if (state === 'dying' && G.stateT > 1.7) showOver();
 }
@@ -1330,15 +1330,18 @@ function drawOverlayText() {
   ctx.restore();
 }
 
-function drawPrize(t) {                                // premio de Plaza Venezuela: una arepa de mechada que salta
-  const k = clamp(t / 0.55, 0, 1), pop = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;   // rebote al aparecer
-  const x = VW / 2, y = VH * 0.47 - Math.abs(Math.sin(t * 4.2)) * 40 * Math.exp(-t * 0.6);
-  const oval = (ox, oy, rx, ry, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(ox, oy, rx, ry, 0, 0, 7); ctx.fill(); };
-  ctx.fillStyle = `rgba(10,6,24,${0.6 * k})`; ctx.fillRect(0, 0, VW, VH);
-  ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
-  ctx.save(); ctx.rotate(t * 0.7); ctx.fillStyle = 'rgba(255,210,31,.28)';
-  for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(230, -30); ctx.lineTo(230, 30); ctx.fill(); }
-  ctx.restore();
+function drawFresas(oval) {                            // vaso de fresas con crema de los miradores
+  oval(0, 74, 66, 14, 'rgba(0,0,0,.35)');
+  quad(-72, -22, 72, -22, 48, 70, -48, 70, '#dff3ff'); oval(0, 70, 48, 10, '#c4e2f4');   // vaso
+  quad(-66, -8, 66, -8, 51, 58, -51, 58, '#fff6ec');                                     // crema
+  for (const [a, b] of [[-36, 8], [4, 30], [32, 2], [-18, 46], [28, 44]]) oval(a, b, 15, 12, '#e8364f');
+  oval(0, -22, 72, 17, '#fffdf8'); oval(-4, -40, 52, 24, '#fff'); oval(2, -58, 30, 18, '#fffdf8');
+  for (const [a, b] of [[-40, -34], [34, -36], [0, -76]]) {                              // fresas de arriba
+    oval(a, b, 20, 22, '#e8364f'); oval(a, b - 20, 13, 6, '#3f9a45');
+    for (const [c, d] of [[-7, -3], [6, 4], [-2, 11]]) oval(a + c, b + d, 2, 2.6, '#ffd95a');
+  }
+}
+function drawArepa(oval) {                              // arepa de carne mechada
   oval(0, 62, 150, 34, '#d7dde8'); oval(0, 56, 140, 28, '#f7f9fc');              // plato
   oval(0, 28, 122, 56, '#d9a441'); oval(0, 22, 118, 50, '#f0c66a');             // tapa de abajo
   oval(0, 6, 112, 34, '#5a2414');                                                // relleno
@@ -1350,11 +1353,22 @@ function drawPrize(t) {                                // premio de Plaza Venezu
   }
   oval(0, -30, 118, 46, '#d9a441'); oval(0, -36, 112, 42, '#f4cd74');           // tapa de arriba
   for (const [a, b, r] of [[-52, -44, 17], [20, -52, 22], [58, -30, 13], [-8, -26, 11]]) oval(a, b, r, r * 0.45, '#c8872d');
+}
+function drawPrize(t) {                                // premio al llegar: la comida salta con rayos
+  const k = clamp(t / 0.55, 0, 1), pop = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;   // rebote al aparecer
+  const x = VW / 2, y = VH * 0.47 - Math.abs(Math.sin(t * 4.2)) * 40 * Math.exp(-t * 0.6);
+  const oval = (ox, oy, rx, ry, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(ox, oy, rx, ry, 0, 0, 7); ctx.fill(); };
+  ctx.fillStyle = `rgba(10,6,24,${0.6 * k})`; ctx.fillRect(0, 0, VW, VH);
+  ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
+  ctx.save(); ctx.rotate(t * 0.7); ctx.fillStyle = 'rgba(255,210,31,.28)';
+  for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(230, -30); ctx.lineTo(230, 30); ctx.fill(); }
+  ctx.restore();
+  (level === 2 ? drawFresas : drawArepa)(oval);
   ctx.restore();
   if (t < 0.4) return;
   pxText(ctx, '¡PREMIO!', x, VH * 0.27, 7, C.yellow, 0.5);
   pxText(ctx, '¡TE GANASTE', x, VH * 0.62, 5, '#fff', 0.5);
-  pxText(ctx, 'LA DE MECHADA!', x, VH * 0.62 + 52, 5, '#ff8f2e', 0.5);
+  pxText(ctx, L.prize.text, x, VH * 0.62 + 52, L.prize.text.length > 16 ? 4 : 5, '#ff8f2e', 0.5);
 }
 function render() {
   ctx.setTransform(S, 0, 0, S, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -1415,7 +1429,7 @@ function showComplete() {
   showScreen([label('STAGE ' + level, 8, ICE, '#0d2d6b'), label('COMPLETE!', 9, SUNSET, '#3d0d5c')], table([
     ['Monedas', `${G.coins} / ${G.coinsTotal}`], ['Pases al límite', G.near], ['Choques', G.crashes], ['Nivel del Dardo', G.carLvl + ' / 4'],
     ['Bonus por vidas', '+' + fmt(G.lifeBonus)], ['Tiempo', `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`],
-    ...(level === 1 ? [['Premio', 'Arepa de mechada']] : []), ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]), LEVELS[next] ? 'SIGUIENTE NIVEL' : 'MENÚ', () => showMenu(LEVELS[next] ? next : level));
+    ...(L.prize ? [['Premio', L.prize.row]] : []), ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]), LEVELS[next] ? 'SIGUIENTE NIVEL' : 'MENÚ', () => showMenu(LEVELS[next] ? next : level));
 }
 function showOver() {
   state = 'over'; $('live').textContent = 'Game over';
