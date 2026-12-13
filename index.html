@@ -121,6 +121,19 @@ const LEVELS = {
       { from: 0.55, name: 'SEBUCÁN',    tag: 'SEB', v: [52, 56], c: [36, 39], gap: [1.05, 0.95] },
       { from: 0.8,  name: 'MARIPÉREZ',  tag: 'MRP', v: [54, 58], c: [38, 41], gap: [1.0, 0.92] }],
     notes: [null, 'MIRADOR: FRESAS CON CREMA', 'CURVAS CERRADAS', 'LLEGANDO AL TELEFÉRICO']
+  },
+  3: {
+    name: 'AUT. REGIONAL DEL CENTRO', finish: 'PEAJE DE TAZÓN', prize: { row: 'Cachapa con queso de mano', text: 'LA CACHAPA CON QUESO!' },
+    queueFrom: 'EL VALLE', pedQ: [], trucks: true, truckLanes: 2, truckRate: 0.5,   // muchas gandolas en los dos carriles derechos
+    shifts: [[LEN * 0.22, 1]], narrowAt: Infinity,
+    cue: { at: 0.5, file: 'Gandolas  Neblina.mp3', a: '¡NEBLINA!', b: 'CUIDADO CON LAS GANDOLAS' },
+    arrive: 'Peaje de Tazón.mp3',
+    sectors: [
+      { from: 0,    name: 'EL VALLE',      tag: 'VAL', v: [50, 54], c: [34, 37], gap: [1.3, 1.15] },
+      { from: 0.25, name: 'HOYO DE LA PUERTA', tag: 'HOY', v: [58, 62], c: [40, 43], gap: [1.15, 1.05] },
+      { from: 0.55, name: 'LA NEBLINA',    tag: 'NEB', v: [58, 62], c: [38, 41], gap: [1.18, 1.08] },
+      { from: 0.8,  name: 'TAZÓN',         tag: 'TAZ', v: [60, 64], c: [40, 43], gap: [1.1, 1.02] }],
+    notes: [null, 'SUBIDA: 4 CARRILES', 'NEBLINA DENSA', 'LLEGANDO AL PEAJE']
   }
 };
 let level = 1, L = LEVELS[1], SECTORS = L.sectors;
@@ -536,7 +549,7 @@ function spawnRow(d, quiet) {
   for (const lane of taken) {
     const t = Math.random();
     let from = lane, type = t < 0.22 ? 'bus' : t < 0.44 ? 'moto' : t < 0.64 ? 'vw' : 'sedan';
-    if (L.trucks && lane === n - 1 && Math.random() < 0.45) type = 'gandola';   // las gandolas van por la derecha
+    if (L.trucks && lane >= n - (L.truckLanes || 1) && Math.random() < (L.truckRate || 0.45)) type = 'gandola';   // las gandolas van por la derecha
     if (purpleFrom < 0 && G.dist > 120 && Math.random() < (late ? 0.5 : 0.36)) {
       const opts = [lane - 1, lane + 1].filter(l => l >= 0 && l < n && !taken.includes(l));
       if (opts.length) { from = purpleFrom = pick(opts); type = 'sedan'; }
@@ -817,6 +830,8 @@ function drawSky() {
   if (level === 2) {                                   // valle de Caracas a la izquierda, El Ávila encima a la derecha
     ctx.drawImage(backs[3], off - 190, hor - 74, BW * 0.75, 80);
     ctx.drawImage(avila, off + 190, hor - mh * 1.25 + 4, BW * 1.05, mh * 1.25);
+  } else if (level === 3) {                            // cerros verdes a ambos lados de la subida
+    ctx.drawImage(avila, off - 210, hor - mh + 4, BW, mh); ctx.drawImage(avila, off + 200, hor - mh * 1.1 + 4, BW, mh * 1.1);
   } else for (const i of [0, 2, 3]) { const a = clamp(1 - Math.abs(t - i), 0, 1); if (a > 0) { ctx.globalAlpha = a; ctx.drawImage(backs[i], off * 1.15 - 20, hor - 150, BW * 1.1, 156); } }
   ctx.globalAlpha = 1;
 }
@@ -888,6 +903,7 @@ function drawRoad() {
     const z = s - base, h = halfAt(s), y = sy(0, z), t = Math.max(0.7, 0.05 * f / z);
     ctx.fillRect(sx(-h - 4.8, z), y, 4 * f / z, t); ctx.fillRect(sx(h + 0.8, z), y, 4 * f / z, t);
   }
+  if (level === 3) for (const side of [-1, 1]) ribbon(s => side < 0 ? -90 : halfAt(s) + 2.4, s => side < 0 ? -halfAt(s) - 2.4 : 90, '#5d8a45');   // monte verde
   if (level === 2) {                                   // Cota Mil: el valle abajo a la izquierda y tierra/roca a la derecha
     ribbon(s => -90, s => -halfAt(s) - 3.6, '#8aa6a6');
     for (let i = Math.floor((base + 150) / 6); i * 6 > base + 6; i--) for (let k = 0; k < 5; k++) {
@@ -1094,13 +1110,13 @@ function drawObelisk(z) {                              // Obelisco de Altamira, 
   }
 }
 /* --- Cota Mil: falda de El Ávila, miradores y ciclistas ---------------- */
-function drawSlope(i, z) {                             // cerro verde y rocoso pegado a la derecha
+function drawSlope(i, z, side = 1) {                   // cerro verde y rocoso pegado a la vía (side: -1 izquierda, 1 derecha)
   const s = G.dist + z - ZP, e = halfAt(s) + 3.4;
-  if (z + 11 <= NEAR || sx(e, z + 11) > VW) return;
+  if (z + 11 <= NEAR || (side > 0 ? sx(e, z + 11) > VW : sx(-e, z + 11) < 0)) return;
   for (let t = 4; t >= 0; t--) {
     const q = hash(i, t + 40), a = e + t * 2.6, y = 2.2 + t * 2.4 + q * 1.6, rock = q > 0.72, n = Math.max(NEAR, z);
-    box(a, a + 3.2, 0, y, n, z + 11.2, ...(rock ? ['#a2937c', '#897a66', '#6b5e4f'] : [['#5f9c48', '#4a8038', '#376029'], ['#6dab50', '#558c3f', '#40692f']][t & 1]));
-    if (!rock && z + 3 > NEAR && z < 90) tree(a + 1.2, z + 3 + q * 5, y, 1.1 + q, q * 7);
+    box(side > 0 ? a : -a - 3.2, side > 0 ? a + 3.2 : -a, 0, y, n, z + 11.2,...(rock ? ['#a2937c', '#897a66', '#6b5e4f'] : [['#5f9c48', '#4a8038', '#376029'], ['#6dab50', '#558c3f', '#40692f']][t & 1]));
+    if (!rock && z + 3 > NEAR && z < 90) tree(side * (a + 1.2), z + 3 + q * 5, y, 1.1 + q, q * 7);
   }
 }
 function cyclist(x, z, seed) {
@@ -1125,13 +1141,17 @@ function drawScenery() {
   const base = G.dist - ZP, list = [];
   for (let i = Math.floor((base - 8) / 11); i * 11 < base + 165; i++) list.push([i * 11 - base, 0, i]);
   for (let i = Math.floor((base - 5) / 9); i * 9 < base + 100; i++) list.push([i * 9 - base, 1, i]);
-  for (const [p, name] of level === 2 ? [[0.12, 'SEBUCAN'], [0.3, 'PUENTE'], [0.75, 'MARIPEREZ']] : DECKS) { const z = p * LEN - base; if (z > -8 && z < 190) list.push([z, 2, name]); }
+  for (const [p, name] of level === 3 ? [[0.1, 'VALENCIA'], [0.3, 'MARACAY'], [0.47, 'PUENTE'], [0.68, 'VALENCIA'], [0.88, 'TAZÓN']]
+    : level === 2 ? [[0.12, 'SEBUCAN'], [0.3, 'PUENTE'], [0.75, 'MARIPEREZ']] : DECKS) { const z = p * LEN - base; if (z > -8 && z < 190) list.push([z, 2, name]); }
   const ob = 0.71 * LEN - base; if (level === 1 && ob > NEAR && ob < 620) list.push([ob, 3]);
   list.sort((a, b) => b[0] - a[0]);
   for (const [z, kind, i] of list) {
     ctx.globalAlpha = clamp(([165, 100, 190, 620][kind] - z) / (kind === 3 ? 200 : 30), 0, 1);
     if (kind === 2) drawDeck(i, z); else if (kind === 3) drawObelisk(z);
     else if (level === 2) kind ? drawCotaSide(i, z) : drawSlope(i, z);
+    else if (level === 3) for (const side of [-1, 1]) {   // Hoyo de la Puerta: cerros a ambos lados
+      if (!kind) drawSlope(i, z, side); else if (hash(i, side + 90) < 0.5) tree(side * (halfAt(G.dist + z - ZP) + 2.4), z + 4, 0, 0.9, hash(i, 91));
+    }
     else for (const side of [-1, 1]) kind ? drawCrowd(i, side, z) : drawBuilding(i, side, z);
   }
   ctx.globalAlpha = 1;
@@ -1233,6 +1253,7 @@ function drawTeleferico(z) {                           // estación del Telefér
 }
 function drawGantry(z) {                               // arco de entrada al Terminal La Bandera
   if (level === 2) return drawTeleferico(z);
+  if (level === 3) return drawPeaje(z);
   for (const s of [-1, 1]) {                           // andenes con autobuses estacionados
     const a = s * 7, b = s * 17, x0 = Math.min(a, b), x1 = Math.max(a, b);
     box(x0, x1, 4.2, 5, z - 12, z + 12, '#c9473d', '#b23b32', '#86281f');
@@ -1244,6 +1265,33 @@ function drawGantry(z) {                               // arco de entrada al Ter
   box(-h - 0.6, h + 0.6, y0 + 1, y0 + 3.4, z, z + 0.8, '#27479a', '#1c3a86', '#122556');
   for (let c = 0; c < n; c++) for (let r = 0; r < 2; r++) box(-h + c * w, -h + (c + 1) * w, y0 + r * 0.5, y0 + r * 0.5 + 0.5, z, z + 0.5, '#ccc', (r + c) % 2 ? '#14121f' : '#ffffff', '#555');
   if (z > NEAR) pxText(ctx, 'TERMINAL LA BANDERA', sx(0, z), sy(y0 + 2.7, z), 0.082 * f / z, '#ffe58a', 0.5, null);
+}
+function drawPeaje(z) {                                // casetas del Peaje de Tazón con techo azul y blanco
+  if (z <= NEAR) return;
+  const y = camH + 0.8;
+  for (const s of [-1, 1]) {
+    box(s * 7.2 - 0.3, s * 7.2 + 0.3, 0, y, z, z + 0.8, '#eee', '#ddd', '#aaa');
+    box(s * 9.2 - 1.4, s * 9.2 + 1.4, 0, 3.2, z + 1, z + 4, '#f4f4f4', '#e8e8e8', '#b8b8b8');   // caseta
+    box(s * 9.2 - 1, s * 9.2 + 1, 1.4, 2.6, z + 0.9, z + 1, '#2b4a66', '#2b4a66', '#1b3040');   // ventanilla
+    box(s * 9.2 - 1.7, s * 9.2 + 1.7, 3.2, 3.8, z + 0.6, z + 4.4, '#2f6fd0', '#1f58b5', '#163f85');
+  }
+  box(-8, 8, y, y + 2.4, z, z + 1, '#f7f7f7', '#f7f7f7', '#bbb');
+  for (let i = 0; i < 8; i++) box(-8 + i * 2, -7 + i * 2, y + 2.4, y + 3.1, z, z + 1, '#2f6fd0', '#1f58b5', '#163f85');
+  box(-8, 8, y + 3.1, y + 3.5, z, z + 1, '#2f6fd0', '#1f58b5', '#163f85');
+  pxText(ctx, 'PEAJE DE TAZÓN', sx(0, z), sy(y + 1.8, z), 0.12 * f / z, '#163f85', 0.5, null);
+}
+function drawFog() {                                   // bancos de neblina del tramo alto (la zona cercana queda despejada)
+  if (level !== 3) return;
+  const p = G.dist / LEN, a = smooth((p - 0.48) / 0.06) * (1 - smooth((p - 0.9) / 0.06));
+  if (a <= 0) return;
+  const d = a * (0.85 + 0.15 * Math.sin(G.dist * 0.02)), g = ctx.createLinearGradient(0, hor - 140, 0, hor + 250);
+  g.addColorStop(0, 'rgba(214,222,226,0)'); g.addColorStop(0.3, `rgba(214,222,226,${0.85 * d})`);
+  g.addColorStop(0.42, `rgba(214,222,226,${0.9 * d})`); g.addColorStop(0.65, `rgba(214,222,226,${0.4 * d})`); g.addColorStop(1, 'rgba(214,222,226,0)');
+  ctx.fillStyle = g; ctx.fillRect(-20, hor - 140, VW + 40, 390);
+  for (let i = 0; i < 6; i++) {                        // jirones que pasan
+    const x = ((i * 173 + G.time * (18 + i * 5)) % (VW + 320)) - 160;
+    ctx.fillStyle = `rgba(232,237,240,${0.16 * d})`; ctx.beginPath(); ctx.ellipse(x, hor + 20 + i * 26, 150, 26, 0, 0, 7); ctx.fill();
+  }
 }
 function drawDynamics() {
   const L = [];
@@ -1354,6 +1402,15 @@ function drawArepa(oval) {                              // arepa de carne mechad
   oval(0, -30, 118, 46, '#d9a441'); oval(0, -36, 112, 42, '#f4cd74');           // tapa de arriba
   for (const [a, b, r] of [[-52, -44, 17], [20, -52, 22], [58, -30, 13], [-8, -26, 11]]) oval(a, b, r, r * 0.45, '#c8872d');
 }
+function drawCachapa(oval) {                           // cachapa doblada con queso de mano
+  oval(0, 62, 150, 34, '#d7dde8'); oval(0, 56, 140, 28, '#f7f9fc');              // plato
+  const half = (ry, dy, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(0, 34 + dy, 122, ry, 0, Math.PI, 0); ctx.fill(); };
+  oval(0, 34, 122, 30, '#c8862a');
+  oval(0, 30, 112, 26, '#fffdf2'); oval(-60, 40, 26, 16, '#fffdf2'); oval(48, 42, 30, 15, '#f8f3e0');   // queso de mano
+  half(96, -10, '#c8862a'); half(86, -12, '#f2bb3f');                            // tapa de maíz
+  for (const [a, b, r] of [[-60, -10, 14], [-20, -44, 19], [34, -28, 16], [66, 2, 11], [-4, 0, 12]]) oval(a, b, r, r * 0.6, '#b9741f');
+  for (let i = 0; i < 40; i++) oval(-90 + hash(i, 5) * 180, -30 + hash(i, 6) * 45, 3, 2.4, '#ffd96a');   // granos de maíz
+}
 function drawPrize(t) {                                // premio al llegar: la comida salta con rayos
   const k = clamp(t / 0.55, 0, 1), pop = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;   // rebote al aparecer
   const x = VW / 2, y = VH * 0.47 - Math.abs(Math.sin(t * 4.2)) * 40 * Math.exp(-t * 0.6);
@@ -1363,7 +1420,7 @@ function drawPrize(t) {                                // premio al llegar: la c
   ctx.save(); ctx.rotate(t * 0.7); ctx.fillStyle = 'rgba(255,210,31,.28)';
   for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(230, -30); ctx.lineTo(230, 30); ctx.fill(); }
   ctx.restore();
-  (level === 2 ? drawFresas : drawArepa)(oval);
+  [drawArepa, drawFresas, drawCachapa][level - 1](oval);   // cada nivel, un premio distinto
   ctx.restore();
   if (t < 0.4) return;
   pxText(ctx, '¡PREMIO!', x, VH * 0.27, 7, C.yellow, 0.5);
@@ -1378,7 +1435,7 @@ function render() {
   if (G.shake > 0) ctx.translate(rnd(-1, 1) * 13 * G.shake, rnd(-1, 1) * 13 * G.shake);
   ctx.fillStyle = '#56575b'; ctx.fillRect(-20, -20, VW + 40, VH + 40);
   drawSky();
-  drawRoad(); drawScenery(); drawKerbs(); drawStreaks(); drawDynamics();
+  drawRoad(); drawScenery(); drawKerbs(); drawStreaks(); drawDynamics(); drawFog();
   ctx.setTransform(S, 0, 0, S, 0, 0);
   const gold = clamp(sectorT(G.dist) - 2, 0, 1);       // luz dorada de la tarde al llegar
   if (gold > 0) { ctx.globalAlpha = gold; ctx.fillStyle = gGold; ctx.fillRect(0, 0, VW, hor + 160); ctx.globalAlpha = 1; }
@@ -1402,7 +1459,9 @@ const unlocked = () => clamp(+store.get('ch_unlocked') || 1, 1, Object.keys(LEVE
 function showMenu(n = unlocked()) {                    // flechas < > para elegir entre los niveles desbloqueados
   setLevel(clamp(n, 1, unlocked())); state = 'menu'; G = newGame();
   const max = unlocked(), arrow = (d, t) => `<button type="button" class="lv" data-d="${d}" aria-label="${d < 0 ? 'Nivel anterior' : 'Nivel siguiente'}"${level + d < 1 || level + d > max ? ' disabled' : ''}>${t}</button>`;
-  showScreen(level === 1
+  showScreen(level === 3
+    ? [label('AUTOPISTA', 9, ['#dff3ff', '#6fc3ff', '#1f58b5'], '#0b1f4a'), label('REGIONAL', 9, SUNSET, '#5c1a0d'), label('EL VALLE - PEAJE DE TAZON', 3, [C.yellow], '#07131f')]
+    : level === 1
     ? [label('CARACAS', 11, SUNSET, '#5c1a0d'), label('HIGHWAY', 11, ICE, '#0d2d6b'), label('PETARE - PLAZA VENEZUELA', 3, [C.yellow], '#07131f')]
     : [label('COTA MIL', 11, ['#e9ffd0', '#7ee05a', '#1f8a4c'], '#0d3320'), label('AV. BOYACA', 8, ICE, '#0d2d6b'), label('EL MARQUES - MARIPEREZ', 3, [C.yellow], '#07131f')],
     `<div class="lvbar">${arrow(-1, '&lt;')}<span>NIVEL ${level}${max < 2 ? ' · completa este para desbloquear el 2' : ''}</span>${arrow(1, '&gt;')}</div>` +
