@@ -48,6 +48,9 @@
   #info tr.total td { color:#fff; border-bottom:0; font-size:1.2em; }
   #info tr.total td:last-child { color:var(--cyan); }
   #info b { color:var(--cyan); }
+  .lvbar { display:flex; align-items:center; justify-content:center; gap:.8em; margin-bottom:.8em; color:var(--yellow); font-weight:700; }
+  .lv { font:inherit; font-size:1.6em; min-width:2em; min-height:1.8em; cursor:pointer; color:#07131f; background:var(--cyan); border:0; touch-action:manipulation; }
+  .lv:disabled { opacity:.3; cursor:default; }
   #go { font:inherit; cursor:pointer; padding:1.05em 1.8em; background:var(--yellow); border:0; touch-action:manipulation;
     box-shadow:0 .45em 0 #a36a00, 0 0 2.4em rgba(255,200,30,.35); }
   #go:hover { background:#ffe15c; }
@@ -94,15 +97,35 @@
 const VW = 540;                       // ancho lógico; el alto depende del dispositivo
 const LANE = 3;                       // ancho de carril en unidades de mundo
 const LEN = 4400;                     // longitud del nivel (unas 90 s)
-// Ruta real: cada sector define la velocidad de la vía (v), la relativa del tráfico (c) y los segundos entre filas (gap)
-const SECTORS = [
-  { from: 0,    name: 'PETARE',          tag: 'PET', v: [42, 46], c: [28, 31], gap: [1.35, 1.12] },
-  { from: 0.25, name: 'LA URBINA',       tag: 'URB', v: [52, 56], c: [36, 40], gap: [1.05, 0.95] },
-  { from: 0.55, name: 'ALTAMIRA',        tag: 'ALT', v: [57, 60], c: [41, 44], gap: [0.92, 0.86] },
-  { from: 0.8,  name: 'PLAZA VENEZUELA', tag: 'PLZ', v: [58, 62], c: [41, 45], gap: [0.98, 0.9] }];
+// Rutas reales: cada sector define la velocidad de la vía (v), la relativa del tráfico (c) y los segundos entre filas (gap).
+// shifts = [posición, +1/-1 carril]; narrowAt = dónde empieza el estrechamiento.
+const LEVELS = {
+  1: {
+    name: 'PETARE - PLAZA VZLA', finish: 'TERMINAL LA BANDERA', queueFrom: 'PETARE', pedQ: [0.035, 0.14, 0.85], trucks: false,
+    shifts: [[LEN * 0.25 + 30, 1], [LEN * 0.8 + 30, -1]], narrowAt: LEN * 0.8 + 30,
+    sectors: [
+      { from: 0,    name: 'PETARE',          tag: 'PET', v: [42, 46], c: [28, 31], gap: [1.35, 1.12] },
+      { from: 0.25, name: 'LA URBINA',       tag: 'URB', v: [52, 56], c: [36, 40], gap: [1.05, 0.95] },
+      { from: 0.55, name: 'ALTAMIRA',        tag: 'ALT', v: [57, 60], c: [41, 44], gap: [0.92, 0.86] },
+      { from: 0.8,  name: 'PLAZA VENEZUELA', tag: 'PLZ', v: [58, 62], c: [41, 45], gap: [0.98, 0.9] }],
+    notes: [null, '¡AMPLÍA A 4 CARRILES!', 'CURVAS PELIGROSAS', '¡REDUCE A 3 CARRILES!']
+  },
+  2: {
+    name: 'COTA MIL', finish: 'TELEFÉRICO MARIPÉREZ', queueFrom: 'EL MARQUÉS', pedQ: [], trucks: true,
+    shifts: [[LEN * 0.45, -1], [LEN * 0.62, 1]], narrowAt: LEN * 0.45,
+    cue: { at: 0.41, file: 'Ciclistas  Derrumbe.mp3', a: '¡DERRUMBE!', b: 'CICLISTAS Y CURVAS' },
+    arrive: 'Teleférico  Maripérez.mp3',
+    sectors: [
+      { from: 0,    name: 'EL MARQUÉS', tag: 'MAR', v: [46, 50], c: [30, 33], gap: [1.3, 1.12] },
+      { from: 0.25, name: 'LOS CHORROS', tag: 'CHO', v: [50, 53], c: [34, 37], gap: [1.12, 1.02] },
+      { from: 0.55, name: 'SEBUCÁN',    tag: 'SEB', v: [52, 56], c: [36, 39], gap: [1.05, 0.95] },
+      { from: 0.8,  name: 'MARIPÉREZ',  tag: 'MRP', v: [54, 58], c: [38, 41], gap: [1.0, 0.92] }],
+    notes: [null, 'MIRADOR: FRESAS CON CREMA', 'CURVAS CERRADAS', 'LLEGANDO AL TELEFÉRICO']
+  }
+};
+let level = 1, L = LEVELS[1], SECTORS = L.sectors;
+function setLevel(n) { level = n; L = LEVELS[n]; SECTORS = L.sectors; }
 const getSector = prog => prog < 0.25 ? 0 : prog < 0.55 ? 1 : prog < 0.8 ? 2 : 3;
-const WIDEN0 = LEN * 0.25 + 30, WIDEN1 = WIDEN0 + 75;   // de 3 a 4 carriles
-const NARROW0 = LEN * 0.8 + 30, NARROW1 = NARROW0 + 75; // de 4 a 3 carriles
 const SPAWN = 150;                    // distancia a la que aparece el tráfico
 const ZP = 15;                        // distancia cámara -> jugador
 const NEAR = 5;                       // plano cercano
@@ -133,7 +156,9 @@ function shade(hex, m) {
 }
 
 // Geometría de la carretera en función de la posición absoluta "s"
-const lanesAt = s => 3 + smooth((s - WIDEN0) / (WIDEN1 - WIDEN0)) - smooth((s - NARROW0) / (NARROW1 - NARROW0));
+const lanesAt = s => L.shifts.reduce((n, [s0, d]) => n + d * smooth((s - s0) / 75), 3);
+// Carriles completos disponibles en todo un tramo (para que nadie aparezca en un carril que se acaba)
+const lanesBetween = (a, b) => { let n = lanesAt(b); for (let s = a; s < b; s += 20) n = Math.min(n, lanesAt(s)); return Math.floor(n + 0.001); };
 const sectorQ = (prog, i) => clamp((prog - SECTORS[i].from) / ((i < 3 ? SECTORS[i + 1].from : 1) - SECTORS[i].from), 0, 1);
 const sectorT = s => SECTORS.slice(1).reduce((a, q) => a + smooth((s / LEN - q.from + 0.015) / 0.05), 0);   // índice continuo 0..3 para fundidos
 const halfAt = s => lanesAt(s) * LANE / 2;
@@ -328,12 +353,38 @@ function loadVoices() {                               // se decodifican una sola
     audio.ctx.decodeAudioData(bytes.buffer, b => { voiceBuf[k] = b; }, () => {});
   }
 }
-function stopVoice() { if (voiceSrc) { try { voiceSrc.stop(); } catch (e) { /* ya terminó */ } voiceSrc = null; } }
+let voiceTag = null;                                   // <audio> de reserva cuando no se puede usar fetch (archivo local)
+const mp3Buf = {};
+function loadMp3(file) {                               // ./audios/ → buffer (una sola vez)
+  if (!mp3Buf[file]) mp3Buf[file] = fetch('./audios/' + encodeURIComponent(file))
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(a => new Promise((ok, no) => audio.ctx.decodeAudioData(a, ok, no)))
+    .catch(e => { delete mp3Buf[file]; throw e; });
+  return mp3Buf[file];
+}
+function playMp3(file, delay = 0) {                    // como say(): mismo canal y música atenuada
+  if (!audio.ctx) return;
+  const run = G;
+  loadMp3(file).then(buf => { if (run === G) playBuffer(buf, delay); })
+    .catch(() => {
+      if (run !== G || audio.muted) return;
+      stopVoice(); voiceTag = new Audio('./audios/' + encodeURIComponent(file));
+      audio.music.gain.setTargetAtTime(0.2, audio.ctx.currentTime, 0.05);
+      voiceTag.onended = () => audio.music.gain.setTargetAtTime(0.55, audio.ctx.currentTime, 0.15);
+      voiceTag.play().catch(() => {});
+    });
+}
+function stopVoice() {
+  if (voiceTag) { voiceTag.pause(); voiceTag = null; }
+  if (voiceSrc) { try { voiceSrc.stop(); } catch (e) { /* ya terminó */ } voiceSrc = null; }
+}
 function say(name, delay = 0) {                       // sale por el mismo canal: respeta silencio y pausa
-  if (!voiceBuf[name]) return;
+  if (voiceBuf[name]) playBuffer(voiceBuf[name], delay);
+}
+function playBuffer(buffer, delay) {
   stopVoice();
   const src = voiceSrc = audio.ctx.createBufferSource(), g = audio.ctx.createGain(), t = audio.ctx.currentTime + delay;
-  src.buffer = voiceBuf[name]; g.gain.value = 1.5; src.connect(g); g.connect(audio.master);
+  src.buffer = buffer; g.gain.value = 1.5; src.connect(g); g.connect(audio.master);
   audio.music.gain.setTargetAtTime(0.2, t, 0.05); audio.music.gain.setTargetAtTime(0.55, t + src.buffer.duration, 0.15);   // baja la música mientras habla
   src.start(t);
 }
@@ -412,11 +463,29 @@ function dart(lvl) {
     P([1.08, 1.3, -2.5, -1.95], [1.08, 1.38, -2.5, -1.95], K, [D('r', 0, 0.15, 1, 0.6, C1), D('t', 0, 0, 0.06, 1, C1), D('t', 0.94, 0, 1, 1, C1)]));   // alerón
   return compile(parts);
 }
+function vw(c, dark) {                                // Volkswagen Escarabajo: cúpula redonda y guardafangos
+  const fender = (x, z) => P([0.24, 0.3, z - 0.55, z + 0.55], [0.14, 0.82, z - 0.3, z + 0.3], c, [], x);
+  return compile([tyre(-0.72, -1.15), tyre(0.72, -1.15),
+    P([0.72, 0.28, -1.8, 1.8], [0.78, 0.72, -1.9, 1.85], c, [D('r', 0.1, 0.1, 0.9, 0.3, CHROME), D('r', 0.36, 0.42, 0.64, 0.75, '#f4efdc', 9)]),
+    fender(-0.78, -1.15), fender(0.78, -1.15), fender(-0.78, 1.15), fender(0.78, 1.15),
+    P([0.78, 0.72, -1.9, 1.85], [0.68, 1.05, -1.6, 1.4], c, [D('r', 0.04, 0.1, 0.16, 0.6, RED), D('r', 0.84, 0.1, 0.96, 0.6, RED), D('r', 0.3, 0.3, 0.7, 0.42, dark), D('r', 0.3, 0.55, 0.7, 0.67, dark)]),
+    P([0.68, 1.05, -1.35, 0.95], [0.6, 1.42, -0.95, 0.6], c, [D('r', 0.14, 0.15, 0.86, 0.85, GLASS), D('s', 0.08, 0.1, 0.48, 0.85, GLASS), D('s', 0.54, 0.1, 0.92, 0.85, GLASS)]),
+    P([0.6, 1.42, -0.95, 0.6], [0.36, 1.66, -0.55, 0.25], c)]);
+}
+function gandola(cab) {                                // chuto alto con remolque largo de carga
+  return compile([tyre(-0.95, -4.8, 0.5), tyre(0.95, -4.8, 0.5), tyre(-0.95, -3.4, 0.5), tyre(0.95, -3.4, 0.5), tyre(-0.95, 1.6, 0.5), tyre(0.95, 1.6, 0.5), tyre(-0.95, 4.6, 0.5), tyre(0.95, 4.6, 0.5),
+    P([1.25, 0.75, -5.6, 2.6], [1.25, 1.15, -5.6, 2.6], '#33363c', [D('r', 0.04, 0.2, 0.2, 0.8, RED), D('r', 0.8, 0.2, 0.96, 0.8, RED), D('r', 0.38, 0.2, 0.62, 0.8, '#f4efdc', 9)]),
+    P([1.28, 1.15, -5.6, 2.4], [1.28, 3.3, -5.6, 2.4], '#c9ccc4', [D('r', 0.49, 0, 0.51, 1, '#6d7370'), D('r', 0.06, 0.05, 0.08, 0.95, '#6d7370', 9), D('r', 0.92, 0.05, 0.94, 0.95, '#6d7370', 9), D('s', 0, 0.42, 1, 0.56, cab)]),
+    P([1.15, 0.6, 3.0, 5.6], [1.1, 2.1, 3.0, 5.6], cab),
+    P([1.1, 2.1, 3.0, 5.2], [0.98, 3.55, 3.1, 4.7], cab, [D('s', 0.1, 0.35, 0.9, 0.85, GLASS), D('t', 0.1, 0.1, 0.9, 0.3, '#2a2c30')])]);
+}
 const SPECS = {
+  vw: [['#4f8fbf', '#2b5270'], ['#e8ddc0', '#8f876f'], ['#c7452f', '#6e2418'], ['#6fa36a', '#3a5a37']].map(a => vw(...a)),
+  gandola: ['#b23a2c', '#1f58b5', '#d98d12'].map(gandola),
   sedan: [['#e9e7df', '#8c8a84'], ['#8e1f2d', '#4a0d16'], ['#8f979c', '#4d5357'], ['#3f6f78', '#20393e'], ['#31507f', '#1a2c49'], ['#5d6b4a', '#333c28']].map(a => sedan(...a)),
   bus: [encava('#1f58b5'), encava('#14806a')], moto: [moto('#2b2b30'), moto('#e2572b'), moto('#2f7d4f')], dart: [1, 2, 3, 4].map(dart)
 };
-const HITBOX = { sedan: [1.65, 3.5], bus: [1.7, 4.9], moto: [1.2, 2.9] };   // semiancho y semilargo de choque
+const HITBOX = { sedan: [1.65, 3.5], bus: [1.7, 4.9], moto: [1.2, 2.9], vw: [1.45, 3.1], gandola: [1.75, 6.8] };   // semiancho y semilargo de choque
 
 /* =====================================================================
    5. ESTADO Y REGLAS DEL JUEGO
@@ -431,7 +500,7 @@ function newGame() {
     cars: [], items: [], parts: [], floats: [], banner: null,
     spawnAt: 85, safe: 1, nextSafe: 1, breather: false,
     queue: [[0.11, 'x2'], [0.29, 'heart'], [0.38, 'x2'], [0.58, 'x2'], [0.69, 'heart'], [0.8, 'x2']],
-    carLvl: 1, lvlT: 0, sector: 0, row: 0, pedQ: [0.035, 0.14, 0.85], pedMark: null, ped: null,
+    carLvl: 1, lvlT: 0, sector: 0, row: 0, cued: false, pedQ: L.pedQ.slice(), pedMark: null, ped: null,
     shake: 0, flash: 0, flashColor: '#fff', stateT: 0, curve: 0, carSpark: 0
   };
 }
@@ -455,7 +524,7 @@ function addScore(n, show, color) {
    jugador, y ese carril se desplaza poco entre filas: siempre hay camino. */
 function spawnRow(d, quiet) {
   // 4 carriles solo si la fila nace y llega al jugador dentro del tramo ancho
-  const s = G.dist + d, meet = G.dist + d * G.v / G.closing, n = lanesAt(s) >= 4 && Math.max(s, meet) < NARROW0 - 80 ? 4 : 3;
+  const s = G.dist + d, meet = G.dist + d * G.v / G.closing, n = lanesBetween(Math.min(s, meet), Math.max(s, meet) + 80);
   const p = progress(), sec = getSector(p), q = sectorQ(p, sec), late = n === 4, row = ++G.row;
   const prev = G.safe, safe = G.safe = clamp(G.nextSafe, 0, n - 1);
   const free = [...Array(n).keys()].filter(l => l !== safe).sort(() => Math.random() - 0.5);
@@ -466,12 +535,13 @@ function spawnRow(d, quiet) {
   let purpleFrom = -1;
   for (const lane of taken) {
     const t = Math.random();
-    let from = lane, type = t < 0.22 ? 'bus' : t < 0.44 ? 'moto' : 'sedan';
+    let from = lane, type = t < 0.22 ? 'bus' : t < 0.44 ? 'moto' : t < 0.64 ? 'vw' : 'sedan';
+    if (L.trucks && lane === n - 1 && Math.random() < 0.45) type = 'gandola';   // las gandolas van por la derecha
     if (purpleFrom < 0 && G.dist > 120 && Math.random() < (late ? 0.5 : 0.36)) {
       const opts = [lane - 1, lane + 1].filter(l => l >= 0 && l < n && !taken.includes(l));
       if (opts.length) { from = purpleFrom = pick(opts); type = 'sedan'; }
     }
-    const fast = type === 'moto' ? 0.88 : 1;   // la moto corre más: nace más cerca y su fila la alcanza justo al llegar al jugador
+    const fast = type === 'moto' ? 0.88 : type === 'gandola' ? 1.07 : 1;   // moto rápida, gandola lenta: ambas llegan al jugador junto con su fila
     G.cars.push({ type, row, fast, skin: Math.random() * SPECS[type].length | 0, d: d * fast, lp: from, from, to: lane, move: 0, moving: false, passed: false });
   }
   // Carril seguro de la siguiente fila y separación necesaria para alcanzarlo
@@ -502,7 +572,7 @@ function spawnRow(d, quiet) {
 
 function move(dir) {
   if (state !== 'play') return;
-  const max = lanesAt(G.dist) > 3.85 && lanesAt(G.dist + 12) > 3.85 ? 3 : 2, to = clamp(G.lane + dir, 0, max);
+  const max = Math.floor(Math.min(lanesAt(G.dist), lanesAt(G.dist + 12)) + 0.15) - 1, to = clamp(G.lane + dir, 0, max);
   if (to === G.lane) return;
   G.lane = to; G.lastMove = G.time; G.carSpark = 0.22;
   audio.fx('skid'); vibrate(20);
@@ -565,11 +635,12 @@ function update(dt) {
   G.dist += v * dt;
   // Curvas: suaves a la derecha en Petare, casi recta en La Urbina, pronunciadas en Altamira
   const st = sectorT(G.dist), i0 = Math.min(2, st | 0), at = a => lerp(a[i0], a[i0 + 1], st - i0);
-  G.bend = (at([0.45, 0, 0, 0]) + at([0.4, 0.25, 1, 0.4]) * Math.sin(G.dist * 0.0125)) * clamp(G.dist / 150, 0, 1) * clamp((LEN + 60 - G.dist) / 300, 0, 1);
+  G.bend = (level === 2 ? 0.2 + at([0.9, 1.3, 1.5, 0.8]) * Math.sin(G.dist * 0.017) : at([0.45, 0, 0, 0]) + at([0.4, 0.25, 1, 0.4]) * Math.sin(G.dist * 0.0125)) * clamp(G.dist / 150, 0, 1) * clamp((LEN + 60 - G.dist) / 300, 0, 1);
   G.curve = G.bend * 0.0015; G.lvlT = Math.max(0, G.lvlT - dt * 0.9);
 
   // Jugador
-  if (G.lane === 3 && G.dist > WIDEN1 && lanesAt(G.dist + 12) < 3.85) G.lane = 2;   // el cuarto carril se acaba
+  const last_ = Math.floor(lanesAt(G.dist + 12) + 0.15) - 1;
+  if (G.lane > last_) G.lane = last_;   // el carril de la derecha se acaba
   const before = G.lp;
   G.lp += (G.lane - G.lp) * (1 - Math.exp(-dt * (G.carLvl > 3 ? 12 : 10)));
   G.lv = (G.lp - before) / dt;
@@ -587,7 +658,7 @@ function update(dt) {
   // Generación de tráfico
   if (live) {
     addScore(v * dt);
-    if (!G.breather && G.dist + G.spawnAt * G.v / G.closing > NARROW0 - 80) { G.breather = true; G.spawnAt += 55; }   // respiro al estrecharse
+    if (!G.breather && G.dist + G.spawnAt * G.v / G.closing > L.narrowAt - 80) { G.breather = true; G.spawnAt += 55; }   // respiro al estrecharse
     G.spawnAt -= closing * dt;
     if (G.dist < LEN - 250) while (G.spawnAt <= SPAWN) {
       const at = G.spawnAt, ped = G.pedQ.length > 0 && p >= G.pedQ[0]; G.spawnAt += spawnRow(at, ped);
@@ -600,8 +671,9 @@ function update(dt) {
     }
     if (sec !== G.sector) {
       G.sector = sec; audio.fx('alert');
-      banner(SECTORS[sec].name, sec === 1 ? '¡AMPLÍA A 4 CARRILES!' : sec === 3 ? '¡REDUCE A 3 CARRILES!' : 'CURVAS PELIGROSAS', sec === 2 ? '#8fe0ff' : C.orange, 3);
+      banner(SECTORS[sec].name, L.notes[sec], sec === 2 ? '#8fe0ff' : C.orange, 3);
     }
+    if (L.cue && !G.cued && p >= L.cue.at) { G.cued = true; audio.fx('alert'); banner(L.cue.a, L.cue.b, C.orange, 3); playMp3(L.cue.file); }
   }
 
   // Coches: algunos sedanes avisan con intermitente y luego cambian de carril
@@ -644,7 +716,7 @@ function update(dt) {
   if (live && G.dist >= LEN) {
     state = 'finish'; G.stateT = 0; G.inv = 0; G.lifeBonus = G.lives * 1000; G.score += G.lifeBonus;
     audio.stop(); audio.fx('horn'); vibrate([80, 60, 200]);
-    banner('LLEGASTE AL', 'TERMINAL LA BANDERA', C.yellow, 2.3); say('bandera', 1.4); G.flash = 0.5; G.flashColor = '#fff';
+    banner('LLEGASTE AL', L.finish, C.yellow, 2.3); if (L.arrive) playMp3(L.arrive, 1.4); else say('bandera', 1.4); G.flash = 0.5; G.flashColor = '#fff';
   }
   if (state === 'finish') {
     G.pd += (6 + G.stateT * 26) * dt;
@@ -741,7 +813,10 @@ function drawSky() {
   ctx.globalAlpha = 0.85; ctx.drawImage(clouds, -80 + Math.sin(G.time * 0.02) * 60, hor * 0.1, VW + 160, hor * 0.6); ctx.globalAlpha = 1;
   glow(VW * 0.94, hor * 0.5, 230, '#fff2c4', 0.75);
   const mh = hor * lerp(0.6, 0.68, Math.max(0, 1 - Math.abs(t - 1))); ctx.drawImage(avila, off, hor - mh + 4, BW, mh);   // en La Urbina se ve despejado
-  for (const i of [0, 2, 3]) { const a = clamp(1 - Math.abs(t - i), 0, 1); if (a > 0) { ctx.globalAlpha = a; ctx.drawImage(backs[i], off * 1.15 - 20, hor - 150, BW * 1.1, 156); } }
+  if (level === 2) {                                   // valle de Caracas a la izquierda, El Ávila encima a la derecha
+    ctx.drawImage(backs[3], off - 190, hor - 74, BW * 0.75, 80);
+    ctx.drawImage(avila, off + 190, hor - mh * 1.25 + 4, BW * 1.05, mh * 1.25);
+  } else for (const i of [0, 2, 3]) { const a = clamp(1 - Math.abs(t - i), 0, 1); if (a > 0) { ctx.globalAlpha = a; ctx.drawImage(backs[i], off * 1.15 - 20, hor - 150, BW * 1.1, 156); } }
   ctx.globalAlpha = 1;
 }
 
@@ -812,6 +887,14 @@ function drawRoad() {
     const z = s - base, h = halfAt(s), y = sy(0, z), t = Math.max(0.7, 0.05 * f / z);
     ctx.fillRect(sx(-h - 4.8, z), y, 4 * f / z, t); ctx.fillRect(sx(h + 0.8, z), y, 4 * f / z, t);
   }
+  if (level === 2) {                                   // Cota Mil: el valle abajo a la izquierda y tierra/roca a la derecha
+    ribbon(s => -90, s => -halfAt(s) - 3.6, '#8aa6a6');
+    for (let i = Math.floor((base + 150) / 6); i * 6 > base + 6; i--) for (let k = 0; k < 5; k++) {
+      const z = i * 6 - base, x = -halfAt(i * 6) - 7 - hash(i, k) * 38, w = 1 + hash(k, i) * 2;
+      ground(x - w, x, z, z + 2 + hash(i, k + 9) * 3, ['#c4c2b4', '#b97a5c', '#6f8f72', '#d9d4c4', '#7c8f96'][(hash(i, k + 3) * 5) | 0]);
+    }
+    ribbon(s => halfAt(s), s => halfAt(s) + 1.5, '#6f6e70');   // hombrillo de los ciclistas
+  }
   ribbon(s => -halfAt(s), s => halfAt(s), '#56575b');
   // Textura del asfalto: rodadas, juntas, parches y grietas
   ctx.beginPath(); for (let l = 0; l < 4; l++) for (const o of [0.55, 1.95]) ribbon(s => Math.min(-halfAt(s) + l * LANE + o, halfAt(s)), s => Math.min(-halfAt(s) + l * LANE + o + 0.5, halfAt(s)), '', true);
@@ -829,13 +912,13 @@ function drawRoad() {
   for (let s = Math.ceil((base + 1) / 7) * 7 + 119; s > base + 1; s -= 7) {          // líneas de carril
     const z = s - base, h0 = halfAt(s), h1 = halfAt(s + 3.4); if (z + 3.4 <= NEAR) continue;
     for (let i = 1; i < 4; i++) {
-      if (i === 3 && h0 < 4.75) continue;
+      if (h0 * 2 / LANE < i + 0.17) continue;
       const n0 = Math.max(z, NEAR), a = -h0 + LANE * i, b = -h1 + LANE * i, y0 = sy(0, n0), y1 = sy(0, z + 3.4);
       quad(sx(a - 0.1, n0), y0, sx(a + 0.1, n0), y0, sx(b + 0.1, z + 3.4), y1, sx(b - 0.1, z + 3.4), y1, '#efeee8');
     }
   }
   // Flechas pintadas en los cambios de 3 a 4 y de 4 a 3 carriles
-  for (const [s0, s1, dir] of [[WIDEN0, WIDEN1, 1], [NARROW0, NARROW1, -1]]) for (let s = s1; s >= s0 - 70; s -= 13) {
+  for (const [s0, dir] of L.shifts) for (let s = s0 + 75; s >= s0 - 70; s -= 13) {
     const z = s - base; if (z < NEAR || z > 130) continue;
     const x = halfAt(s) - 1.6; ctx.fillStyle = '#ffab2e';
     for (const o of [-0.9, 0.2]) { ctx.beginPath(); for (const [a, b] of [[0, 0], [0.5, 0], [1.3, 2.4], [0.5, 4.8], [0, 4.8], [0.8, 2.4]]) ctx.lineTo(sx(x + (o + a) * dir, z + b), sy(0.01, z + b)); ctx.fill(); }
@@ -859,7 +942,15 @@ function drawKerbs() {                                 // defensas de concreto r
     const s = i * 4, z = s - base, h = halfAt(s), k = BARRIER[i & 3], q = BARRIER[(i + 2) & 3];
     if (z > 90) ctx.globalAlpha = clamp((120 - z) / 30, 0, 1);
     box(-h - 0.75, -h - 0.15, 0, 0.8, z, z + 3.85, k[0], k[1], k[2]);
-    box(h + 0.15, h + 0.75, 0, 0.8, z, z + 3.85, q[0], q[1], q[2]);
+    if (level === 2 && s > L.narrowAt - 40 && s < L.shifts[1][0] + 90) {   // derrumbe: conos naranjas y piedras
+      for (const o of [0, 2]) { const n = z + o; if (n < NEAR) continue;
+        box(h + 0.1, h + 0.6, 0, 0.12, n, n + 0.5, '#333', '#222', '#111');
+        box(h + 0.2, h + 0.5, 0.12, 0.55, n + 0.1, n + 0.4, '#ff9a2e', '#ff7a12', '#c95a05');
+        box(h + 0.28, h + 0.42, 0.55, 0.95, n + 0.18, n + 0.32, '#fff', '#eee', '#bbb');
+      }
+      const r = 0.7 + hash(i, 7) * 1.1; box(h + 1.6, h + 1.6 + r, 0, r * 0.8, z + 1, z + 1 + r, '#a08a70', '#86715a', '#655441');
+    } else if (level === 2) box(h + 1.55, h + 2.1, 0, 0.8, z, z + 3.85, q[0], q[1], q[2]);   // la defensa deja libre el hombrillo
+    else box(h + 0.15, h + 0.75, 0, 0.8, z, z + 3.85, q[0], q[1], q[2]);
     ctx.globalAlpha = 1;
   }
 }
@@ -1001,16 +1092,45 @@ function drawObelisk(z) {                              // Obelisco de Altamira, 
     quad(sx(x - a, z), sy(y0, z), sx(x + a, z), sy(y0, z), sx(x + b, z), sy(y1, z), sx(x - b, z), sy(y1, z), '#efe8d6');
   }
 }
+/* --- Cota Mil: falda de El Ávila, miradores y ciclistas ---------------- */
+function drawSlope(i, z) {                             // cerro verde y rocoso pegado a la derecha
+  const s = G.dist + z - ZP, e = halfAt(s) + 3.4;
+  if (z + 11 <= NEAR || sx(e, z + 11) > VW) return;
+  for (let t = 4; t >= 0; t--) {
+    const q = hash(i, t + 40), a = e + t * 2.6, y = 2.2 + t * 2.4 + q * 1.6, rock = q > 0.72, n = Math.max(NEAR, z);
+    box(a, a + 3.2, 0, y, n, z + 11.2, ...(rock ? ['#a2937c', '#897a66', '#6b5e4f'] : [['#5f9c48', '#4a8038', '#376029'], ['#6dab50', '#558c3f', '#40692f']][t & 1]));
+    if (!rock && z + 3 > NEAR && z < 90) tree(a + 1.2, z + 3 + q * 5, y, 1.1 + q, q * 7);
+  }
+}
+function cyclist(x, z, seed) {
+  if (z <= NEAR + 1) return;
+  const k = f / z, y = sy(0.42, z);
+  ctx.strokeStyle = '#16161a'; ctx.lineWidth = Math.max(1, 0.09 * k);
+  for (const o of [-0.45, 0.45]) { ctx.beginPath(); ctx.ellipse(sx(x, z + o), sy(0.42, z + o), 0.14 * f / (z + o), 0.42 * f / (z + o), 0, 0, 7); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(sx(x, z), y); ctx.lineTo(sx(x, z), sy(1.0, z)); ctx.stroke();
+  person(x, z, 0.45, seed, G.time * 7 + seed * 6);
+}
+function drawCotaSide(i, z) {                          // hombrillo y mirador
+  const s = G.dist + z - ZP, e = halfAt(s), q = hash(i, 71), p = hash(i, 72);
+  if (i % 7 === 3 && (s < L.narrowAt - 60 || s > L.shifts[1][0] + 100)) cyclist(e + 0.85, z + 4, p);
+  if (z + 9 <= NEAR) return;
+  if (i % 9 === 4) {                                   // mirador: puesto de fresas con crema y jugos
+    box(-e - 7.5, -e - 1.4, 0, 0.25, Math.max(NEAR, z), z + 9, '#d8cdb4', '#b9ad93', '#968a72');
+    stall(-e - 3, z + 3, p); person(-e - 2, z + 5.5, 0.25, q);
+    if (f / z > 7 && z > NEAR) { pxText(ctx, 'FRESAS', sx(-e - 3.4, z), sy(4.6, z), 0.1 * f / z, '#ff6b81', 0.5, '#07040f'); pxText(ctx, 'CON CREMA', sx(-e - 3.4, z), sy(3.7, z), 0.075 * f / z, '#fff', 0.5, '#07040f'); }
+  } else if (q < 0.3) tree(-e - 3.5 - p * 2, z + 4, 0, 0.9, p);
+}
 function drawScenery() {
   const base = G.dist - ZP, list = [];
   for (let i = Math.floor((base - 8) / 11); i * 11 < base + 165; i++) list.push([i * 11 - base, 0, i]);
   for (let i = Math.floor((base - 5) / 9); i * 9 < base + 100; i++) list.push([i * 9 - base, 1, i]);
-  for (const [p, name] of DECKS) { const z = p * LEN - base; if (z > -8 && z < 190) list.push([z, 2, name]); }
-  const ob = 0.71 * LEN - base; if (ob > NEAR && ob < 620) list.push([ob, 3]);
+  for (const [p, name] of level === 2 ? [[0.12, 'SEBUCAN'], [0.3, 'PUENTE'], [0.75, 'MARIPEREZ']] : DECKS) { const z = p * LEN - base; if (z > -8 && z < 190) list.push([z, 2, name]); }
+  const ob = 0.71 * LEN - base; if (level === 1 && ob > NEAR && ob < 620) list.push([ob, 3]);
   list.sort((a, b) => b[0] - a[0]);
   for (const [z, kind, i] of list) {
     ctx.globalAlpha = clamp(([165, 100, 190, 620][kind] - z) / (kind === 3 ? 200 : 30), 0, 1);
     if (kind === 2) drawDeck(i, z); else if (kind === 3) drawObelisk(z);
+    else if (level === 2) kind ? drawCotaSide(i, z) : drawSlope(i, z);
     else for (const side of [-1, 1]) kind ? drawCrowd(i, side, z) : drawBuilding(i, side, z);
   }
   ctx.globalAlpha = 1;
@@ -1099,7 +1219,19 @@ function drawPlayer() {                                // el Dardo 72
   }
   if (G.lvlT > 0) glow(sx(x, z), sy(0.8, z), k * (5 - G.lvlT * 2.5), C.cyan, G.lvlT);
 }
+function drawTeleferico(z) {                           // estación del Teleférico Warairarepano (Maripérez)
+  if (z <= NEAR) return;
+  for (const s of [-1, 1]) box(s * 6.2 - 0.4, s * 6.2 + 0.4, 0, camH + 3, z, z + 0.8, '#d33b32', '#b52f28', '#85211c');
+  box(-6.8, 6.8, camH + 1, camH + 3.6, z, z + 0.8, '#f4f0e4', '#e6e1d2', '#aaa493');
+  box(7, 14, 0, 5, z + 1, z + 6, '#d33b32', '#e6e1d2', '#aaa493');
+  const k = f / z;
+  ctx.strokeStyle = '#2a2c30'; ctx.lineWidth = Math.max(1, 0.08 * k); ctx.beginPath(); ctx.moveTo(sx(7, z), sy(5, z)); ctx.lineTo(sx(26, z), sy(camH + 10, z)); ctx.stroke();
+  for (const u of [0.25, 0.6, 0.9]) { const x = lerp(7, 26, u), y = lerp(5, camH + 10, u); box(x - 0.9, x + 0.9, y - 1.9, y - 0.4, z, z + 0.2, '#fff', '#e0463c', '#a12c25'); }
+  pxText(ctx, 'TELEFÉRICO', sx(0, z), sy(camH + 3.2, z), 0.1 * k, '#b52f28', 0.5, null);
+  pxText(ctx, 'WARAIRAREPANO', sx(0, z), sy(camH + 2.1, z), 0.085 * k, '#1c3a86', 0.5, null);
+}
 function drawGantry(z) {                               // arco de entrada al Terminal La Bandera
+  if (level === 2) return drawTeleferico(z);
   for (const s of [-1, 1]) {                           // andenes con autobuses estacionados
     const a = s * 7, b = s * 17, x0 = Math.min(a, b), x1 = Math.max(a, b);
     box(x0, x1, 4.2, 5, z - 12, z + 12, '#c9473d', '#b23b32', '#86281f');
@@ -1224,14 +1356,22 @@ function showScreen(titles, html, btn, action) {
   $('screen').hidden = false; $('go').focus({ preventScroll: true });
 }
 const SUNSET = ['#fff3a0', '#ffb52e', '#ff3f8e'], ICE = ['#ffffff', '#7df3ff', '#19a8ff'];
-function showMenu() {
-  state = 'menu'; G = newGame();
-  showScreen([label('CARACAS', 11, SUNSET, '#5c1a0d'), label('HIGHWAY', 11, ICE, '#0d2d6b'), label('PETARE - PLAZA VENEZUELA', 3, [C.yellow], '#07131f')],
+const unlocked = () => clamp(+store.get('ch_unlocked') || 1, 1, Object.keys(LEVELS).length);
+function showMenu(n = unlocked()) {                    // flechas < > para elegir entre los niveles desbloqueados
+  setLevel(clamp(n, 1, unlocked())); state = 'menu'; G = newGame();
+  const max = unlocked(), arrow = (d, t) => `<button type="button" class="lv" data-d="${d}" aria-label="${d < 0 ? 'Nivel anterior' : 'Nivel siguiente'}"${level + d < 1 || level + d > max ? ' disabled' : ''}>${t}</button>`;
+  showScreen(level === 1
+    ? [label('CARACAS', 11, SUNSET, '#5c1a0d'), label('HIGHWAY', 11, ICE, '#0d2d6b'), label('PETARE - PLAZA VENEZUELA', 3, [C.yellow], '#07131f')]
+    : [label('COTA MIL', 11, ['#e9ffd0', '#7ee05a', '#1f8a4c'], '#0d3320'), label('AV. BOYACA', 8, ICE, '#0d2d6b'), label('EL MARQUES - MARIPEREZ', 3, [C.yellow], '#07131f')],
+    `<div class="lvbar">${arrow(-1, '&lt;')}<span>NIVEL ${level}${max < 2 ? ' · completa este para desbloquear el 2' : ''}</span>${arrow(1, '&gt;')}</div>` +
     'Desliza o toca un lado de la pantalla para cambiar de carril. Cada 10 monedas mejoran el Dardo 72.<br>En PC: <b>← →</b> o <b>A D</b>. Silencio: <b>M</b>. Pausa: <b>P</b>.', 'JUGAR', startGame);
 }
+$('info').addEventListener('click', e => { const b = e.target.closest('.lv'); if (b && !b.disabled) showMenu(level + +b.dataset.d); });
 function startGame() {
   audio.init(); loadVoices(); stopVoice(); G = newGame(); state = 'play'; $('screen').hidden = true; $('go').blur();
-  audio.suspend(false); audio.start(); banner('PETARE', 'DESLIZA PARA ESQUIVAR', C.orange, 2.4); last = performance.now();
+  if (L.cue) loadMp3(L.cue.file).catch(() => {});
+  if (L.arrive) loadMp3(L.arrive).catch(() => {});
+  audio.suspend(false); audio.start(); banner(L.queueFrom, 'DESLIZA PARA ESQUIVAR', C.orange, 2.4); last = performance.now();
 }
 const fmt = n => Math.floor(n).toLocaleString('es-ES');
 function finalRecord() {
@@ -1241,12 +1381,13 @@ function finalRecord() {
 }
 const table = rows => '<table>' + rows.map(([a, b, t]) => `<tr${t ? ' class="total"' : ''}><td>${a}</td><td>${b}</td></tr>`).join('') + '</table>';
 function showComplete() {
-  state = 'complete'; const t = G.time - G.stateT;
-  $('live').textContent = 'Stage 1 complete';
-  showScreen([label('STAGE 1', 8, ICE, '#0d2d6b'), label('COMPLETE!', 9, SUNSET, '#3d0d5c')], table([
+  state = 'complete'; const t = G.time - G.stateT, next = level + 1;
+  if (LEVELS[next] && unlocked() < next) store.set('ch_unlocked', next);
+  $('live').textContent = 'Nivel ' + level + ' completado';
+  showScreen([label('STAGE ' + level, 8, ICE, '#0d2d6b'), label('COMPLETE!', 9, SUNSET, '#3d0d5c')], table([
     ['Monedas', `${G.coins} / ${G.coinsTotal}`], ['Pases al límite', G.near], ['Choques', G.crashes], ['Nivel del Dardo', G.carLvl + ' / 4'],
     ['Bonus por vidas', '+' + fmt(G.lifeBonus)], ['Tiempo', `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`],
-    ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]), 'VOLVER A JUGAR', startGame);
+    ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]), LEVELS[next] ? 'SIGUIENTE NIVEL' : 'MENÚ', () => showMenu(LEVELS[next] ? next : level));
 }
 function showOver() {
   state = 'over'; $('live').textContent = 'Game over';
@@ -1295,7 +1436,8 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k.startsWith('arrow')) e.preventDefault();
   if (e.repeat) return;
-  if (k === 'arrowleft' || k === 'a') move(-1);
+  if (state === 'menu' && (k === 'arrowleft' || k === 'arrowright')) showMenu(level + (k === 'arrowleft' ? -1 : 1));
+  else if (k === 'arrowleft' || k === 'a') move(-1);
   else if (k === 'arrowright' || k === 'd') move(1);
   else if (k === 'm') toggleMute();
   else if (k === 'p' || k === 'escape') state === 'paused' ? resume() : pause();
