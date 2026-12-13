@@ -54,9 +54,15 @@
   #go:active { transform:translateY(.3em); box-shadow:0 .15em 0 #a36a00; }
   #go canvas { display:block; image-rendering:pixelated; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  #splash { position:fixed; inset:0; z-index:20; background:#1a0c38; overflow:hidden; transition:opacity .5s; }
+  #splash img { position:absolute; inset:0; width:100%; height:100%; }
+  #splash .back { object-fit:cover; filter:blur(18px) brightness(.7); transform:scale(1.1); }
+  #splash .front { object-fit:contain; }
+  #splash.out { opacity:0; pointer-events:none; }
 </style>
 </head>
 <body>
+<div id="splash"><img class="back" src="splash.jpg" alt=""><img class="front" src="splash.jpg" alt="El Dardo 72: Rutas de Venezuela. Cargando"></div>
 <main id="stage">
   <canvas id="game" aria-label="Juego de carreras Caracas Highway"></canvas>
   <section id="screen">
@@ -1319,6 +1325,8 @@ function frame(now) {
 window.addEventListener('resize', resize);
 if (window.ResizeObserver) new ResizeObserver(resize).observe($('stage'));
 resize(); syncMute(); showMenu();
+// Pantalla de apertura
+setTimeout(() => { const s = $('splash'); s.classList.add('out'); setTimeout(() => { s.remove(); $('go').focus({ preventScroll: true }); }, 500); }, 2500);
 requestAnimationFrame(frame);
 
 })();
