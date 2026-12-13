@@ -55,14 +55,18 @@
   #go canvas { display:block; image-rendering:pixelated; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   #splash { position:fixed; inset:0; z-index:20; background:#1a0c38; overflow:hidden; transition:opacity .5s; }
-  #splash img { position:absolute; inset:0; width:100%; height:100%; }
-  #splash .back { object-fit:cover; filter:blur(18px) brightness(.7); transform:scale(1.1); }
-  #splash .front { object-fit:contain; }
+  #splash .back { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(18px) brightness(.7); transform:scale(1.1); }
+  #splash .art { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(100vw, 56.25vh); aspect-ratio:9/16; container-type:inline-size; }
+  #splash .front { display:block; width:100%; height:100%; }
+  #splash .bar { position:absolute; left:18.6%; width:62.8%; top:88%; height:2.8%; border:.55cqw solid #4fe3ff; border-radius:9cqw; background:#0b1030; padding:.7cqw; box-shadow:0 0 3cqw rgba(60,220,255,.8); }
+  #splash .fill { height:100%; width:0; border-radius:9cqw; background:linear-gradient(90deg,#ffb51f,#fff07a 85%,#6ff0ff); }
+  #splash .pct { position:absolute; bottom:calc(100% + 2.2cqw); left:0; transform:translateX(-50%); padding:.6cqw 1.6cqw; border:.4cqw solid #4fe3ff; border-radius:1.6cqw; background:#0b1a40; color:#bff6ff; font:700 3.8cqw/1.2 system-ui,sans-serif; }
   #splash.out { opacity:0; pointer-events:none; }
 </style>
 </head>
 <body>
-<div id="splash"><img class="back" src="splash.jpg" alt=""><img class="front" src="splash.jpg" alt="El Dardo 72: Rutas de Venezuela. Cargando"></div>
+<div id="splash"><img class="back" src="splash.jpg" alt=""><div class="art"><img class="front" src="splash.jpg" alt="El Dardo 72: Rutas de Venezuela. Cargando">
+  <div class="bar"><div class="fill"></div><span class="pct">0%</span></div></div></div>
 <main id="stage">
   <canvas id="game" aria-label="Juego de carreras Caracas Highway"></canvas>
   <section id="screen">
@@ -1325,8 +1329,21 @@ function frame(now) {
 window.addEventListener('resize', resize);
 if (window.ResizeObserver) new ResizeObserver(resize).observe($('stage'));
 resize(); syncMute(); showMenu();
-// Pantalla de apertura
-setTimeout(() => { const s = $('splash'); s.classList.add('out'); setTimeout(() => { s.remove(); $('go').focus({ preventScroll: true }); }, 500); }, 2500);
+// Pantalla de apertura: la barra se llena de 0 a 100 % y luego aparece el menú
+(() => {
+  const sp = $('splash'), fill = sp.querySelector('.fill'), pct = sp.querySelector('.pct'), img = sp.querySelector('.front');
+  const run = () => {
+    const t0 = performance.now();
+    const step = now => {
+      const t = clamp((now - t0) / 3000, 0, 1), v = Math.round(smooth(t) * 100);
+      fill.style.width = v + '%'; pct.style.left = v + '%'; pct.textContent = v + '%';
+      if (t < 1) return requestAnimationFrame(step);
+      setTimeout(() => { sp.classList.add('out'); setTimeout(() => { sp.remove(); $('go').focus({ preventScroll: true }); }, 500); }, 250);
+    };
+    requestAnimationFrame(step);
+  };
+  img.decode().then(run, run);
+})();
 requestAnimationFrame(frame);
 
 })();
