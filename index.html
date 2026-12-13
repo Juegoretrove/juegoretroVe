@@ -134,6 +134,20 @@ const LEVELS = {
       { from: 0.55, name: 'LA NEBLINA',    tag: 'NEB', v: [58, 62], c: [38, 41], gap: [1.18, 1.08] },
       { from: 0.8,  name: 'TAZÓN',         tag: 'TAZ', v: [60, 64], c: [40, 43], gap: [1.1, 1.02] }],
     notes: [null, 'SUBIDA: 4 CARRILES', 'NEBLINA DENSA', 'LLEGANDO AL PEAJE']
+  },
+  4: {
+    name: 'PUENTE SOBRE EL LAGO', finish: 'SAN FRANCISCO', prize: { row: 'Patacón zuliano', text: 'EL PATACÓN ZULIANO!' },
+    queueFrom: 'SANTA RITA', pedQ: [], trucks: true, truckRate: 0.35,
+    shifts: [[LEN * 0.22, 1]], narrowAt: Infinity,
+    bridge: [LEN * 0.22, LEN * 0.86], wind: 0.45,     // viaducto y empuje lateral máximo (un carril mide 3)
+    cue: { at: 0.4, file: 'Viento  Puente.mp3', a: '¡VIENTO CRUZADO!', b: 'SUJETA EL VOLANTE' },
+    arrive: 'San Francisco  Maracaibo.mp3',
+    sectors: [
+      { from: 0,    name: 'SANTA RITA',     tag: 'RIT', v: [46, 50], c: [31, 34], gap: [1.32, 1.18] },
+      { from: 0.25, name: 'PUENTE URDANETA', tag: 'PTE', v: [56, 60], c: [39, 42], gap: [1.15, 1.05] },
+      { from: 0.55, name: 'LAGO MARACAIBO', tag: 'LAG', v: [58, 62], c: [40, 43], gap: [1.12, 1.02] },
+      { from: 0.8,  name: 'SAN FRANCISCO',  tag: 'SFC', v: [58, 62], c: [40, 43], gap: [1.08, 1.0] }],
+    notes: [null, 'AL VIADUCTO: 4 CARRILES', 'TANQUEROS EN EL LAGO', 'LLEGANDO A SAN FRANCISCO']
   }
 };
 let level = 1, L = LEVELS[1], SECTORS = L.sectors;
@@ -519,7 +533,9 @@ function newGame() {
 }
 G = newGame();
 const progress = () => clamp(G.dist / LEN, 0, 1);
-const playerX = () => laneX(G.lp, G.dist);
+// Viento lateral del puente: ráfagas suaves solo en el tramo central
+const windAt = s => L.wind ? L.wind * smooth((s / LEN - 0.36) / 0.06) * (1 - smooth((s / LEN - 0.7) / 0.06)) * (0.65 + 0.35 * Math.sin(s * 0.03)) : 0;
+const playerX = () => laneX(G.lp, G.dist) + windAt(G.dist);
 
 function banner(a, b, color, dur) { G.banner = { a, b, color, t: 0, dur }; $('live').textContent = a + ' ' + (b || ''); }
 function addScore(n, show, color) {
@@ -826,12 +842,14 @@ function drawSky() {
   ctx.fillStyle = gSky; ctx.fillRect(-20, -20, VW + 40, hor + 24);
   ctx.globalAlpha = 0.85; ctx.drawImage(clouds, -80 + Math.sin(G.time * 0.02) * 60, hor * 0.1, VW + 160, hor * 0.6); ctx.globalAlpha = 1;
   glow(VW * 0.94, hor * 0.5, 230, '#fff2c4', 0.75);
-  const mh = hor * lerp(0.6, 0.68, Math.max(0, 1 - Math.abs(t - 1))); ctx.drawImage(avila, off, hor - mh + 4, BW, mh);   // en La Urbina se ve despejado
+  const mh = hor * lerp(0.6, 0.68, Math.max(0, 1 - Math.abs(t - 1))); if (level !== 4) ctx.drawImage(avila, off, hor - mh + 4, BW, mh);   // en La Urbina se ve despejado
   if (level === 2) {                                   // valle de Caracas a la izquierda, El Ávila encima a la derecha
     ctx.drawImage(backs[3], off - 190, hor - 74, BW * 0.75, 80);
     ctx.drawImage(avila, off + 190, hor - mh * 1.25 + 4, BW * 1.05, mh * 1.25);
   } else if (level === 3) {                            // cerros verdes a ambos lados de la subida
     ctx.drawImage(avila, off - 210, hor - mh + 4, BW, mh); ctx.drawImage(avila, off + 200, hor - mh * 1.1 + 4, BW, mh * 1.1);
+  } else if (level === 4) {                            // Maracaibo al otro lado del lago, muy bajita
+    ctx.drawImage(backs[3], off - 40, hor - 34, BW * 0.7, 38);
   } else for (const i of [0, 2, 3]) { const a = clamp(1 - Math.abs(t - i), 0, 1); if (a > 0) { ctx.globalAlpha = a; ctx.drawImage(backs[i], off * 1.15 - 20, hor - 150, BW * 1.1, 156); } }
   ctx.globalAlpha = 1;
 }
@@ -893,6 +911,52 @@ function ribbon(a, b, color, join) {                   // banda entre dos bordes
 }
 const mixSector = list => { const t = sectorT(G.dist), i = Math.min(2, t | 0), a = list[i], b = list[i + 1], u = t - i; return `rgb(${a.map((v, j) => Math.round(lerp(v, b[j], u)))})`; };
 const GROUND = [[139, 122, 88], [92, 132, 66], [120, 140, 100], [146, 142, 132]], WALK = [[168, 158, 140], [150, 152, 140], [190, 186, 172], [178, 172, 162]];
+/* --- Puente sobre el Lago: agua, tanqueros, pueblo y pilas en "A" ------- */
+const onBridge = s => !!L.bridge && s > L.bridge[0] && s < L.bridge[1];
+function drawLake(base) {
+  if (!onBridge(G.dist + 40) && !onBridge(G.dist)) return;
+  ctx.fillStyle = '#1f7fc4'; ctx.fillRect(0, hor, VW, VH - hor);
+  for (let i = Math.floor((base + 150) / 5); i * 5 > base + 6; i--) for (let k = 0; k < 6; k++) {   // brillos del agua
+    const z = i * 5 - base, x = (k % 2 ? 1 : -1) * (10 + hash(i, k) * 45);
+    ground(x, x + 1.5 + hash(k, i) * 4, z, z + 0.5, hash(i, k + 4) < 0.5 ? '#4aa6de' : '#186aa8');
+  }
+  for (const [x, w, y] of [[36, 92, 9], [395, 118, 15], [150, 44, 4]]) {           // tanqueros petroleros
+    const bx = x - (G.bend || 0) * 40, by = hor + y;
+    quad(bx, by, bx + w, by, bx + w - 10, by + 11, bx + 8, by + 11, '#2a2f38');
+    ctx.fillStyle = '#b23a2c'; ctx.fillRect(bx + 8, by + 9, w - 18, 3);
+    ctx.fillStyle = '#e8e6de'; ctx.fillRect(bx + w * 0.74, by - 11, w * 0.14, 11);
+    ctx.fillStyle = '#7d848c'; for (let j = 1; j < 4; j++) ctx.fillRect(bx + w * j * 0.17, by - 4, 3, 4);
+  }
+  ribbon(s => -halfAt(s) - 1.5, s => halfAt(s) + 1.5, '#b9b7ae');                  // tablero de concreto
+}
+function drawZulia(i, side, z) {                       // casas de colores y puestos de cepillados
+  const s = G.dist + z - ZP;
+  if (onBridge(s) || onBridge(s + 9) || z + 9 <= NEAR) return;
+  const e = halfAt(s), q = hash(i, side + 51), a = side * (e + 6.5), b = side * (e + 11.5), x0 = Math.min(a, b), x1 = Math.max(a, b);
+  const c = ['#e8455a', '#2fa8d8', '#f2b81f', '#43b36b', '#a861c9', '#f27a2e'][q * 6 | 0], h = 3.2 + hash(i, side) * 1.6, n = Math.max(NEAR, z);
+  box(x0, x1, 0, h, n, z + 8, shade(c, 1.05), c, shade(c, 0.75));
+  box(x0 - 0.3, x1 + 0.3, h, h + 0.8, n, z + 8, '#a8503a', '#8f4230', '#6f3325');  // techo de teja
+  if (z > NEAR) for (const o of [1, 3.2]) box(x0 + o, x0 + o + 0.9, 0.2, o === 1 ? 2.2 : 2, z - 0.05, z, '#fff6e0', '#4a3a5a', '#3a2c48');
+  if (i % 4 === 1 && z > NEAR) {
+    stall(side * (e + 3), z + 2, q); person(side * (e + 3.8), z + 4, 0, q);
+    if (f / z > 7) pxText(ctx, 'CEPILLADOS', sx(side * (e + 3.4), z), sy(4.3, z), 0.075 * f / z, '#ffe58a', 0.5, '#07040f');
+  } else if (q < 0.3) palm(side * (e + 4), z + 6, q);
+}
+function drawPila(z) {                                 // pilas gigantes en "A" con sus tirantes, una a cada lado
+  const s = G.dist + z - ZP, e = halfAt(s) + 3.2, H = 30;
+  if (z <= NEAR) return;
+  for (const side of [-1, 1]) {
+    const x = side * (e + 1.6);
+    ctx.strokeStyle = 'rgba(60,64,72,.7)'; ctx.lineWidth = Math.max(0.7, 0.07 * f / z);
+    for (const o of [-26, -14, 14, 26]) if (z + o > NEAR) { ctx.beginPath(); ctx.moveTo(sx(x, z), sy(H - 1, z)); ctx.lineTo(sx(side * e, z + o), sy(1, z + o)); ctx.stroke(); }
+    for (const [dz, col] of [[2.2, '#9b9a94'], [0, '#d9d6cc']]) for (const leg of [-1, 1]) {   // patas inclinadas
+      const b = x + leg * 3.4, t = x + leg * 0.2, zz = z + dz;
+      quad(sx(b - 0.7, zz), sy(-2, zz), sx(b + 0.7, zz), sy(-2, zz), sx(t + 0.6, zz), sy(H, zz), sx(t - 0.6, zz), sy(H, zz), col);
+    }
+    box(x - 2.3, x + 2.3, 9, 10.4, z, z + 2.2, '#cfccc2', '#c2bfb5', '#8f8d86');
+    box(x - 0.9, x + 0.9, H - 1, H + 1, z, z + 2.2, '#cfccc2', '#c2bfb5', '#8f8d86');
+  }
+}
 function drawRoad() {
   const base = G.dist - ZP;
   ctx.fillStyle = mixSector(GROUND); ctx.fillRect(0, hor, VW, VH - hor);
@@ -904,6 +968,7 @@ function drawRoad() {
     ctx.fillRect(sx(-h - 4.8, z), y, 4 * f / z, t); ctx.fillRect(sx(h + 0.8, z), y, 4 * f / z, t);
   }
   if (level === 3) for (const side of [-1, 1]) ribbon(s => side < 0 ? -90 : halfAt(s) + 2.4, s => side < 0 ? -halfAt(s) - 2.4 : 90, '#5d8a45');   // monte verde
+  if (level === 4) drawLake(base);
   if (level === 2) {                                   // Cota Mil: el valle abajo a la izquierda y tierra/roca a la derecha
     ribbon(s => -90, s => -halfAt(s) - 3.6, '#8aa6a6');
     for (let i = Math.floor((base + 150) / 6); i * 6 > base + 6; i--) for (let k = 0; k < 5; k++) {
@@ -1141,13 +1206,15 @@ function drawScenery() {
   const base = G.dist - ZP, list = [];
   for (let i = Math.floor((base - 8) / 11); i * 11 < base + 165; i++) list.push([i * 11 - base, 0, i]);
   for (let i = Math.floor((base - 5) / 9); i * 9 < base + 100; i++) list.push([i * 9 - base, 1, i]);
-  for (const [p, name] of level === 3 ? [[0.1, 'VALENCIA'], [0.3, 'MARACAY'], [0.47, 'PUENTE'], [0.68, 'VALENCIA'], [0.88, 'TAZÓN']]
+  if (level === 4) for (const p of [0.3, 0.39, 0.48, 0.57, 0.66, 0.75]) { const z = p * LEN - base; if (z > NEAR && z < 600) list.push([z, 3]); }
+  for (const [p, name] of level === 4 ? [[0.09, 'STA RITA'], [0.9, 'MARACAIBO']] : level === 3 ?[[0.1, 'VALENCIA'], [0.3, 'MARACAY'], [0.47, 'PUENTE'], [0.68, 'VALENCIA'], [0.88, 'TAZÓN']]
     : level === 2 ? [[0.12, 'SEBUCAN'], [0.3, 'PUENTE'], [0.75, 'MARIPEREZ']] : DECKS) { const z = p * LEN - base; if (z > -8 && z < 190) list.push([z, 2, name]); }
   const ob = 0.71 * LEN - base; if (level === 1 && ob > NEAR && ob < 620) list.push([ob, 3]);
   list.sort((a, b) => b[0] - a[0]);
   for (const [z, kind, i] of list) {
     ctx.globalAlpha = clamp(([165, 100, 190, 620][kind] - z) / (kind === 3 ? 200 : 30), 0, 1);
-    if (kind === 2) drawDeck(i, z); else if (kind === 3) drawObelisk(z);
+    if (kind === 2) drawDeck(i, z); else if (kind === 3) (level === 4 ? drawPila : drawObelisk)(z);
+    else if (level === 4) { if (kind) for (const side of [-1, 1]) drawZulia(i, side, z); }
     else if (level === 2) kind ? drawCotaSide(i, z) : drawSlope(i, z);
     else if (level === 3) for (const side of [-1, 1]) {   // Hoyo de la Puerta: cerros a ambos lados
       if (!kind) drawSlope(i, z, side); else if (hash(i, side + 90) < 0.5) tree(side * (halfAt(G.dist + z - ZP) + 2.4), z + 4, 0, 0.9, hash(i, 91));
@@ -1254,6 +1321,12 @@ function drawTeleferico(z) {                           // estación del Telefér
 function drawGantry(z) {                               // arco de entrada al Terminal La Bandera
   if (level === 2) return drawTeleferico(z);
   if (level === 3) return drawPeaje(z);
+  if (level === 4) {                                   // arco de llegada a San Francisco
+    if (z <= NEAR) return;
+    for (const s of [-1, 1]) box(s * 6.8 - 0.4, s * 6.8 + 0.4, 0, camH + 3.4, z, z + 0.8, '#ffd45c', '#f2b01e', '#a87409');
+    box(-7.4, 7.4, camH + 1, camH + 3.6, z, z + 0.8, '#1f7fc4', '#166aa8', '#0e4a78');
+    return pxText(ctx, 'SAN FRANCISCO', sx(0, z), sy(camH + 2.9, z), 0.13 * f / z, '#fff', 0.5, null);
+  }
   for (const s of [-1, 1]) {                           // andenes con autobuses estacionados
     const a = s * 7, b = s * 17, x0 = Math.min(a, b), x1 = Math.max(a, b);
     box(x0, x1, 4.2, 5, z - 12, z + 12, '#c9473d', '#b23b32', '#86281f');
@@ -1411,6 +1484,17 @@ function drawCachapa(oval) {                           // cachapa doblada con qu
   for (const [a, b, r] of [[-60, -10, 14], [-20, -44, 19], [34, -28, 16], [66, 2, 11], [-4, 0, 12]]) oval(a, b, r, r * 0.6, '#b9741f');
   for (let i = 0; i < 40; i++) oval(-90 + hash(i, 5) * 180, -30 + hash(i, 6) * 45, 3, 2.4, '#ffd96a');   // granos de maíz
 }
+function drawPatacon(oval) {                           // patacón zuliano: dos tapas de plátano frito
+  oval(0, 66, 150, 34, '#d7dde8'); oval(0, 60, 140, 28, '#f7f9fc');              // plato
+  const tapa = y => { oval(0, y + 8, 116, 34, '#a96d14'); oval(0, y, 116, 34, '#e3a62a');
+    for (let i = 0; i < 16; i++) oval(-86 + hash(i, y) * 172, y - 18 + hash(y, i) * 34, 9, 4, i % 2 ? '#c4861c' : '#f2bf45'); };
+  tapa(34);
+  for (let i = 0; i < 14; i++) oval(-100 + i * 15, 12 + hash(i, 3) * 10, 17, 9, i % 3 ? '#6fbf3a' : '#4f9a28');   // lechuga
+  for (const x of [-70, -10, 52]) oval(x, 8, 28, 10, '#d9362b');                   // tomate
+  for (let i = 0; i < 24; i++) oval(-86 + hash(i, 8) * 172, -10 + hash(i, 9) * 16, 16, 6, i % 2 ? '#8a3a1c' : '#a8502a');   // carne
+  for (let i = 0; i < 6; i++) oval(-75 + i * 30, -16, 18, 7, '#fff6d8');           // queso
+  tapa(-44);
+}
 function drawPrize(t) {                                // premio al llegar: la comida salta con rayos
   const k = clamp(t / 0.55, 0, 1), pop = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;   // rebote al aparecer
   const x = VW / 2, y = VH * 0.47 - Math.abs(Math.sin(t * 4.2)) * 40 * Math.exp(-t * 0.6);
@@ -1420,7 +1504,7 @@ function drawPrize(t) {                                // premio al llegar: la c
   ctx.save(); ctx.rotate(t * 0.7); ctx.fillStyle = 'rgba(255,210,31,.28)';
   for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(230, -30); ctx.lineTo(230, 30); ctx.fill(); }
   ctx.restore();
-  [drawArepa, drawFresas, drawCachapa][level - 1](oval);   // cada nivel, un premio distinto
+  [drawArepa, drawFresas, drawCachapa, drawPatacon][level - 1](oval);   // cada nivel, un premio distinto
   ctx.restore();
   if (t < 0.4) return;
   pxText(ctx, '¡PREMIO!', x, VH * 0.27, 7, C.yellow, 0.5);
@@ -1459,7 +1543,9 @@ const unlocked = () => clamp(+store.get('ch_unlocked') || 1, 1, Object.keys(LEVE
 function showMenu(n = unlocked()) {                    // flechas < > para elegir entre los niveles desbloqueados
   setLevel(clamp(n, 1, unlocked())); state = 'menu'; G = newGame();
   const max = unlocked(), arrow = (d, t) => `<button type="button" class="lv" data-d="${d}" aria-label="${d < 0 ? 'Nivel anterior' : 'Nivel siguiente'}"${level + d < 1 || level + d > max ? ' disabled' : ''}>${t}</button>`;
-  showScreen(level === 3
+  showScreen(level === 4
+    ? [label('PUENTE', 11, SUNSET, '#5c1a0d'), label('DEL LAGO', 10, ICE, '#0d2d6b'), label('SANTA RITA - SAN FRANCISCO', 3, [C.yellow], '#07131f')]
+    : level === 3
     ? [label('AUTOPISTA', 9, ['#dff3ff', '#6fc3ff', '#1f58b5'], '#0b1f4a'), label('REGIONAL', 9, SUNSET, '#5c1a0d'), label('EL VALLE - PEAJE DE TAZON', 3, [C.yellow], '#07131f')]
     : level === 1
     ? [label('CARACAS', 11, SUNSET, '#5c1a0d'), label('HIGHWAY', 11, ICE, '#0d2d6b'), label('PETARE - PLAZA VENEZUELA', 3, [C.yellow], '#07131f')]
