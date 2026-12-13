@@ -447,14 +447,14 @@ function moto(shirt) {                                 // motorizado con caja de
 }
 // el Dardo 72: cada nivel añade sus mejoras a la malla
 function dart(lvl) {
-  const Y = lvl > 1 ? '#ffc01f' : '#eeb02a', K = '#15161a', C1 = '#19d8ff';
+  const Y = '#1f6fe0', K = '#15161a', C1 = '#19d8ff';
   const stripes = f => lvl < 2 ? [] : [D(f, 0.3, 0, 0.43, 1, K), D(f, 0.57, 0, 0.7, 1, K), D(f, 0.435, 0, 0.46, 1, C1), D(f, 0.54, 0, 0.565, 1, C1)];
   const lamps = [[0.05, 0.19], [0.21, 0.35], [0.65, 0.79], [0.81, 0.95]].map(([a, b]) => D('r', a, 0.24, b, 0.78, RED));
   const pipe = x => P([0.07, 0.2, -2.62, -2.2], [0.07, 0.33, -2.62, -2.2], '#8d949a', [D('r', 0.2, 0.2, 0.8, 0.8, '#0c0c0e')], x);
   const parts = [tyre(-0.8, -1.45, 0.39), tyre(0.8, -1.45, 0.39), pipe(-0.55), pipe(0.55),
     P([1.0, 0.28, -2.35, 2.35], [1.05, 0.7, -2.4, 2.4], Y, [D('s', 0, 0.1, 1, 0.22, CHROME), ...(lvl > 1 ? [D('s', 0.02, 0.62, 0.98, 0.82, K), D('s', 0.02, 0.5, 0.98, 0.58, C1)] : []), ...wheels(-1.45, 1.45, 0.39, lvl > 2 ? C1 : CHROME)]),
     P([1.05, 0.7, -2.4, 2.4], [0.95, 1.02, -2.28, 2.25], Y, [D('r', 0.02, 0.08, 0.98, 0.92, CHROME), D('r', 0.035, 0.15, 0.965, 0.86, '#24252a'), ...lamps, D('r', 0.37, 0.4, 0.63, 0.62, '#aab1b6', 10),
-      ...stripes('t'), D('t', 0.02, 0.205, 0.98, 0.212, '#9a6a08', 14), ...(lvl === 1 ? [D('t', 0.78, 0.03, 0.93, 0.07, '#b3702c', 14), D('t', 0.08, 0.1, 0.16, 0.13, '#b3702c', 14)] : [])]),
+      ...stripes('t'), D('t', 0.02, 0.205, 0.98, 0.212, '#0f3c80', 14), ...(lvl === 1 ? [D('t', 0.78, 0.03, 0.93, 0.07, '#b3702c', 14), D('t', 0.08, 0.1, 0.16, 0.13, '#b3702c', 14)] : [])]),
     P([1.02, 0.4, -2.52, -2.36], [1.02, 0.58, -2.52, -2.36], CHROME, [D('r', 0, 0, 1, 0.3, '#7f878d')]),
     P([0.29, 0.34, -2.56, -2.52], [0.29, 0.62, -2.56, -2.52], '#f6f1de', [{ face: 'r', txt: 'DARDO72', u: 0.5, v: 0.84, size: 0.0128, c: '#1c2a6b' }])];
   if (lvl > 1) parts.push(P([0.3, 1.02, 1.25, 1.95], [0.22, 1.15, 1.3, 1.85], K));            // toma de aire
@@ -483,7 +483,7 @@ const SPECS = {
   vw: [['#4f8fbf', '#2b5270'], ['#e8ddc0', '#8f876f'], ['#c7452f', '#6e2418'], ['#6fa36a', '#3a5a37']].map(a => vw(...a)),
   gandola: ['#b23a2c', '#1f58b5', '#d98d12'].map(gandola),
   sedan: [['#e9e7df', '#8c8a84'], ['#8e1f2d', '#4a0d16'], ['#8f979c', '#4d5357'], ['#3f6f78', '#20393e'], ['#31507f', '#1a2c49'], ['#5d6b4a', '#333c28']].map(a => sedan(...a)),
-  bus: [encava('#1f58b5'), encava('#14806a')], moto: [moto('#2b2b30'), moto('#e2572b'), moto('#2f7d4f')], dart: [1, 2, 3, 4].map(dart)
+  bus: [encava('#1f58b5'), encava('#14806a')], moto: [moto('#2b2b30'), moto('#e2572b'), moto('#2f7d4f')], dart: [2, 2, 2, 2].map(dart)      // el Dardo 72 es siempre el mismo carro
 };
 const HITBOX = { sedan: [1.65, 3.5], bus: [1.7, 4.9], moto: [1.2, 2.9], vw: [1.45, 3.1], gandola: [1.75, 6.8] };   // semiancho y semilargo de choque
 
@@ -601,7 +601,7 @@ function crash(car) {
 }
 
 // Progresión del Dardo: un nivel cada 10 monedas
-const UPGRADES = { 2: 'FRANJAS RACING', 3: 'ALERÓN DEPORTIVO', 4: 'TURBO AZUL' };
+const UPGRADES = { 2: '¡SIGUE ASÍ!', 3: '¡QUÉ PILOTO!', 4: 'TURBO AZUL' };   // no cambian el aspecto del carro
 function upgradeCar() {
   const lvl = Math.min(4, 1 + Math.floor(G.coins / 10)); if (lvl === G.carLvl) return;
   G.carLvl = lvl; G.lvlT = 1; banner('DARDO NIVEL ' + lvl, UPGRADES[lvl], '#5fe3ff', 1.9); audio.fx('x2'); vibrate([30, 30, 60]);
@@ -721,7 +721,8 @@ function update(dt) {
   if (state === 'finish') {
     G.pd += (6 + G.stateT * 26) * dt;
     if (Math.random() < dt * 26) burst(rnd(-5, 5), rnd(3, 7), rnd(ZP + 2, ZP + 22), 8, [C.cyan, C.yellow, C.pink, C.orange, '#fff'], 6, 0.28, 1.4);
-    if (G.stateT > 2.3) showComplete();
+    if (level === 1 && !G.prized && G.stateT > 2.2) { G.prized = true; G.banner = null; audio.fx('life'); vibrate([40, 40, 120]); }
+    if (G.stateT > (level === 1 ? 6 : 2.3)) showComplete();   // en el nivel 1 hay tiempo para ver el premio
   }
   if (state === 'dying' && G.stateT > 1.7) showOver();
 }
@@ -1329,6 +1330,32 @@ function drawOverlayText() {
   ctx.restore();
 }
 
+function drawPrize(t) {                                // premio de Plaza Venezuela: una arepa de mechada que salta
+  const k = clamp(t / 0.55, 0, 1), pop = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;   // rebote al aparecer
+  const x = VW / 2, y = VH * 0.47 - Math.abs(Math.sin(t * 4.2)) * 40 * Math.exp(-t * 0.6);
+  const oval = (ox, oy, rx, ry, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(ox, oy, rx, ry, 0, 0, 7); ctx.fill(); };
+  ctx.fillStyle = `rgba(10,6,24,${0.6 * k})`; ctx.fillRect(0, 0, VW, VH);
+  ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
+  ctx.save(); ctx.rotate(t * 0.7); ctx.fillStyle = 'rgba(255,210,31,.28)';
+  for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(230, -30); ctx.lineTo(230, 30); ctx.fill(); }
+  ctx.restore();
+  oval(0, 62, 150, 34, '#d7dde8'); oval(0, 56, 140, 28, '#f7f9fc');              // plato
+  oval(0, 28, 122, 56, '#d9a441'); oval(0, 22, 118, 50, '#f0c66a');             // tapa de abajo
+  oval(0, 6, 112, 34, '#5a2414');                                                // relleno
+  ctx.lineCap = 'round'; ctx.lineWidth = 6;
+  for (let i = 0; i < 46; i++) {                                                 // hebras de carne mechada
+    const hx = -100 + hash(i, 1) * 200, hy = -8 + hash(i, 2) * 30;
+    ctx.strokeStyle = ['#8a3a1c', '#a8502a', '#6e2a16', '#c0392b'][i % 4]; ctx.beginPath(); ctx.moveTo(hx, hy);
+    ctx.quadraticCurveTo(hx + 10, hy - 9 + hash(i, 3) * 18, hx + 14 + hash(i, 4) * 14, hy + 4); ctx.stroke();
+  }
+  oval(0, -30, 118, 46, '#d9a441'); oval(0, -36, 112, 42, '#f4cd74');           // tapa de arriba
+  for (const [a, b, r] of [[-52, -44, 17], [20, -52, 22], [58, -30, 13], [-8, -26, 11]]) oval(a, b, r, r * 0.45, '#c8872d');
+  ctx.restore();
+  if (t < 0.4) return;
+  pxText(ctx, '¡PREMIO!', x, VH * 0.27, 7, C.yellow, 0.5);
+  pxText(ctx, '¡TE GANASTE', x, VH * 0.62, 5, '#fff', 0.5);
+  pxText(ctx, 'LA DE MECHADA!', x, VH * 0.62 + 52, 5, '#ff8f2e', 0.5);
+}
 function render() {
   ctx.setTransform(S, 0, 0, S, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   // La cámara se aleja con suavidad al pasar de 3 a 4 carriles
@@ -1343,6 +1370,7 @@ function render() {
   if (gold > 0) { ctx.globalAlpha = gold; ctx.fillStyle = gGold; ctx.fillRect(0, 0, VW, hor + 160); ctx.globalAlpha = 1; }
   if (G.flash > 0) { ctx.globalAlpha = G.flash * 0.6; ctx.fillStyle = G.flashColor; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
   if (state !== 'menu' && state !== 'complete' && state !== 'over') { drawOverlayText(); drawHud(); }
+  if (state === 'finish' && G.prized) drawPrize(G.stateT - 2.2);
 }
 
 /* =====================================================================
@@ -1387,7 +1415,7 @@ function showComplete() {
   showScreen([label('STAGE ' + level, 8, ICE, '#0d2d6b'), label('COMPLETE!', 9, SUNSET, '#3d0d5c')], table([
     ['Monedas', `${G.coins} / ${G.coinsTotal}`], ['Pases al límite', G.near], ['Choques', G.crashes], ['Nivel del Dardo', G.carLvl + ' / 4'],
     ['Bonus por vidas', '+' + fmt(G.lifeBonus)], ['Tiempo', `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`],
-    ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]), LEVELS[next] ? 'SIGUIENTE NIVEL' : 'MENÚ', () => showMenu(LEVELS[next] ? next : level));
+    ...(level === 1 ? [['Premio', 'Arepa de mechada']] : []), ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]), LEVELS[next] ? 'SIGUIENTE NIVEL' : 'MENÚ', () => showMenu(LEVELS[next] ? next : level));
 }
 function showOver() {
   state = 'over'; $('live').textContent = 'Game over';
