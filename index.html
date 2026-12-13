@@ -48,7 +48,11 @@
   #info tr.total td { color:#fff; border-bottom:0; font-size:1.2em; }
   #info tr.total td:last-child { color:var(--cyan); }
   #info b { color:var(--cyan); }
-  .lvbar { display:flex; align-items:center; justify-content:center; gap:.8em; margin-bottom:.8em; color:var(--yellow); font-weight:700; }
+  .won { margin-top:.6em; padding:.5em; border:.15em solid var(--yellow); background:rgba(255,210,31,.14); color:var(--yellow); font-weight:700; }
+  .coll { margin-top:.7em; } .coll summary { cursor:pointer; color:var(--yellow); font-weight:700; }
+  .coll ul { list-style:none; margin:.4em 0 0; padding:.4em; max-height:24vh; overflow:auto; touch-action:pan-y; text-align:left; font-size:.85em; background:rgba(10,6,24,.92); }
+  .libre { font:inherit; margin-top:.6em; padding:.4em 1em; cursor:pointer; border:0; background:var(--cyan); color:#07131f; font-weight:700; }
+  .lvbar {display:flex; align-items:center; justify-content:center; gap:.8em; margin-bottom:.8em; color:var(--yellow); font-weight:700; }
   .lv { font:inherit; font-size:1.6em; min-width:2em; min-height:1.8em; cursor:pointer; color:#07131f; background:var(--cyan); border:0; touch-action:manipulation; }
   .lv:disabled { opacity:.3; cursor:default; }
   #go { font:inherit; cursor:pointer; padding:1.05em 1.8em; background:var(--yellow); border:0; touch-action:manipulation;
@@ -150,6 +154,72 @@ const LEVELS = {
     notes: [null, 'AL VIADUCTO: 4 CARRILES', 'TANQUEROS EN EL LAGO', 'LLEGANDO A SAN FRANCISCO']
   }
 };
+// Niveles 5 al 12: [nombre, etiqueta, velocidad de la vía, del tráfico, segundos entre filas]
+const route = list => list.map(([name, tag, v, c, g], i) => ({ from: [0, 0.25, 0.55, 0.8][i], name, tag, v: [v, v + 4], c: [c, c + 3], gap: [g, g - 0.1] }));
+const extra = o => Object.assign({ queueFrom: o.sectors[0].name, pedQ: [], trucks: false, shifts: [], narrowAt: Infinity, prize: {} }, o);
+Object.assign(LEVELS, {
+  5: extra({ finish: 'BASILICA DE LA CHINITA', title: ['MARACAIBO', 'LA CHINITA', 'AV. EL MILAGRO'], shifts: [[-300, 1]], mix: [0.08, 0.16, 0.5],
+    cue: ['Carrito por puesto.mp3', '¡CARRITOS POR PUESTO!', 'MUCHO TRAFICO'], arrive: 'Basílica de La Chinita.mp3', bend: [0.15, [0.2, 0.3, 0.3, 0.2], 0.012],
+    sectors: route([['EL MILAGRO', 'MIL', 50, 33, 1.22], ['VEREDA DEL LAGO', 'VER', 55, 37, 1.1], ['EL SALADILLO', 'SAL', 56, 38, 1.08], ['LA CHINITA', 'CHI', 55, 37, 1.1]]),
+    notes: [null, 'VEREDA DEL LAGO', 'CALLE CARABOBO', 'LLEGANDO A LA BASILICA'], signs: [[0.2, 'EL MILAGRO'], [0.7, 'SALADILLO']],
+    water: [-1, 0, 0.6], land: '#d9c58f', scenes: [[0, 'palms', 'houses'], [0.6, 'houses', 'houses']], sky: 'city', sun: 0.35 }),
+  6: extra({ finish: 'EL PALITO', title: ['TRINCHERAS', 'EL PALITO', 'VALENCIA - PUERTO CABELLO'], trucks: true, truckRate: 0.55,
+    cue: ['Bajada  Gandolas.mp3', '¡BAJADA!', 'GANDOLAS PORTUARIAS'], arrive: 'El Palito  Puerto Cabello.mp3', bend: [0, [0.9, 1.1, 0.8, 0.3], 0.014],
+    sectors: route([['LAS TRINCHERAS', 'TRI', 56, 37, 1.3], ['TUNELES', 'TUN', 59, 40, 1.18], ['BAJADA', 'BAJ', 60, 41, 1.16], ['EL PALITO', 'PAL', 58, 39, 1.18]]),
+    notes: [null, 'TUNELES ILUMINADOS', 'BAJADA RAPIDA', 'EL MAR CARIBE'], signs: [[0.12, 'TRINCHERAS'], [0.68, 'PTO CABELLO']], tunnels: [[0.27, 0.34], [0.42, 0.48]],
+    water: [-1, 0.72, 1], land: '#5d8a45', scenes: [[0, 'slope', 'slope'], [0.72, 'port', 'slope']], sky: 'mountains' }),
+  7: extra({ finish: 'PUERTO COLOMBIA', title: ['CHORONI', 'PITTIER', 'PUERTO COLOMBIA'], shifts: [[-300, -1], [LEN * 0.55, 1]],
+    cue: ['urvas cerradas de selva.mp3', '¡CURVAS CERRADAS!', 'SELVA NUBLADA'], arrive: 'Puerto Colombia  Choroní.mp3', bend: [0, [1.3, 1.6, 1.5, 0.5], 0.02],
+    sectors: route([['HENRI PITTIER', 'PIT', 42, 28, 1.35], ['LA SELVA', 'SEL', 45, 30, 1.25], ['LA CUMBRE', 'CUM', 47, 32, 1.18], ['CHORONI', 'CHO', 46, 31, 1.2]]),
+    notes: [null, 'TUNEL DE BAMBU', 'PELIGRO: CURVAS', 'PUERTO COLOMBIA'], signs: [[0.1, 'CURVAS'], [0.5, 'CURVAS']], tunnels: [[0.2, 0.27], [0.62, 0.68]], bamboo: true,
+    fog: [0.3, 0.6, 0.45], water: [-1, 0.82, 1], land: '#2f6b34', scenes: [[0, 'jungle', 'jungle'], [0.82, 'beach', 'houses']], sky: 'mountains' }),
+  8: extra({ finish: 'PLAZA LAS HEROINAS', title: ['TRANSANDINA', 'MERIDA', 'ESTANQUES - MERIDA'], shifts: [[-300, -1], [LEN * 0.45, 1]], trucks: true, truckType: 'camion', truckRate: 0.45,
+    cue: ['Camión de hortalizas  Túnel.mp3', '¡CAMIONES!', 'HORTALIZAS Y TUNELES'], arrive: '(Plaza Las Heroínas  Teleférico Mukumbarí).mp3', bend: [0, [0.9, 1.1, 1, 0.4], 0.016],
+    sectors: route([['ESTANQUES', 'EST', 45, 30, 1.32], ['RIO CHAMA', 'CHA', 50, 34, 1.22], ['TUNELES', 'TUN', 52, 35, 1.16], ['MERIDA', 'MER', 50, 33, 1.18]]),
+    notes: [null, 'CANON DEL CHAMA', 'TUNELES SEGUIDOS', 'MERIDA'], signs: [[0.15, 'ESTANQUES'], [0.86, 'MERIDA']], tunnels: [[0.56, 0.6], [0.64, 0.68], [0.72, 0.76]],
+    land: '#6d7a58', scenes: [[0, 'rock', 'rock'], [0.8, 'houses', 'houses']], sky: 'snow' }),
+  9: extra({ finish: 'PICO EL AGUILA', title: ['EL PARAMO', 'PICO AGUILA', 'MUCUCHIES - PICO EL AGUILA'], wet: true,
+    cue: ['Asfalto mojado  Neblina helada.mp3', '¡ASFALTO MOJADO!', 'NEBLINA HELADA'], arrive: 'Pico El Águila.mp3', bend: [0, [0.6, 0.9, 0.9, 0.4], 0.015],
+    sectors: route([['MUCUCHIES', 'MUC', 48, 32, 1.24], ['FRAILEJONES', 'FRA', 52, 35, 1.16], ['NEBLINA', 'NEB', 52, 34, 1.18], ['EL AGUILA', 'AGU', 53, 35, 1.14]]),
+    notes: [null, 'FRAILEJONES', 'NEBLINA HELADA', 'PICO EL AGUILA'], signs: [[0.12, 'MUCUCHIES'], [0.8, 'EL AGUILA']], fog: [0.45, 0.82, 0.75],
+    land: '#8d8a62', scenes: [[0, 'frailejon', 'frailejon']], sky: 'snow' }),
+  10: extra({ finish: 'FORTIN LA GALERA', title: ['MARGARITA', 'JUAN GRIEGO', 'LA RESTINGA - JUAN GRIEGO'],
+    cue: ['Puestos en la vía.mp3', '¡PUESTOS EN LA VIA!', 'EMPANADAS'], arrive: 'Fortín de Juan Griego.mp3', bend: [0, [0.1, 0.15, 0.1, 0.05], 0.01],
+    sectors: route([['LA RESTINGA', 'RES', 58, 39, 1.14], ['LOS MANGLARES', 'MAN', 61, 42, 1.06], ['EMPANADAS', 'EMP', 62, 42, 1.06], ['JUAN GRIEGO', 'JUA', 60, 41, 1.08]]),
+    notes: [null, 'LAGUNA Y MANGLARES', 'PUESTOS DE EMPANADAS', 'ATARDECER EN JUAN GRIEGO'], signs: [[0.1, 'LA RESTINGA'], [0.85, 'JUAN GRIEGO']],
+    water: [0, 0, 0.55], land: '#efe3bd', scenes: [[0, 'mangrove', 'mangrove'], [0.55, 'stalls', 'beach'], [0.8, 'beach', 'houses']], sky: 'sea' }),
+  11: extra({ finish: 'CASTILLO DE PAMPATAR', title: ['PORLAMAR', 'PAMPATAR', 'AV. JOVITO VILLALBA'], shifts: [[-300, 1]], mix: [0.04, 0.14, 0.55],
+    cue: ['Tráfico turístico.mp3', '¡TRAFICO TURISTICO!', 'AV. JOVITO VILLALBA'], arrive: 'Castillo de Pampatar.mp3', bend: [0, [0.25, 0.4, 0.4, 0.2], 0.012],
+    sectors: route([['PORLAMAR', 'POR', 57, 38, 1.14], ['JOVITO VILLALBA', 'JOV', 60, 41, 1.05], ['LA PLAYA', 'PLA', 62, 43, 1.04], ['PAMPATAR', 'PAM', 60, 41, 1.06]]),
+    notes: [null, 'CENTROS COMERCIALES', 'PLAYA A LA DERECHA', 'CASTILLO SAN CARLOS'], signs: [[0.1, 'PORLAMAR'], [0.75, 'PAMPATAR']],
+    water: [1, 0.45, 1], land: '#e2d3a8', scenes: [[0, 'mall', 'mall'], [0.45, 'mall', 'beach']], sky: 'sea', median: true }),
+  12: extra({ finish: 'SANTA ELENA DE UAIREN', title: ['GRAN SABANA', 'GRAN FINAL', 'LA ESCALERA - SANTA ELENA'], shifts: [[LEN * 0.6, 1]], trucks: true, truckRate: 0.4,
+    cue: ['Lluvia  La Escalera.mp3', '¡LLUVIA!', 'LA ESCALERA'], arrive: 'Gran Final en Santa Elena).mp3', bend: [0, [1.2, 1.0, 0.4, 0.1], 0.016], rain: [0, 0.65],
+    sectors: route([['LA ESCALERA', 'ESC', 50, 33, 1.28], ['CASCADAS', 'CAS', 55, 37, 1.18], ['GRAN SABANA', 'SAB', 60, 40, 1.12], ['SANTA ELENA', 'ELE', 63, 43, 1.06]]),
+    notes: [null, 'CASCADAS', 'LOS TEPUYES', '¡RECTA FINAL!'], signs: [[0.1, 'LA ESCALERA'], [0.7, 'SANTA ELENA']],
+    land: '#8aa84e', scenes: [[0, 'falls', 'falls'], [0.4, 'savanna', 'savanna']], sky: 'tepuy' })
+});
+for (const n in LEVELS) { const c = LEVELS[n].cue; if (Array.isArray(c)) LEVELS[n].cue = { at: 0.4, file: c[0], a: c[1], b: c[2] }; }
+
+// Premios coleccionables: [icono, nombre, ventaja que da a partir de entonces]
+const REWARDS = {
+  1: ['🔑', 'Llave Maestra de Caracas', 'Empiezas con +500 puntos'],
+  2: ['🏆', 'Trofeo Teleférico Warairarepano', 'Frenos ventilados: el tráfico se acerca más despacio'],
+  3: ['📯', 'Corneta de Gandola Cromada', 'Bocina pesada en los pases al límite'],
+  4: ['🏅', 'Medalla Puente Rafael Urdaneta', 'El viento empuja mucho menos'],
+  5: ['📿', 'Relicario de La Chinita + Cepillao', 'Escudo para 1 golpe'],
+  6: ['⚓', 'Ancla de Puerto Cabello', '+1.000 puntos al cruzar la meta'],
+  7: ['🥁', 'Tambor de Choroní', 'Suspensión reforzada: cambias de carril más rápido'],
+  8: ['🚡', 'Pase VIP Teleférico Mukumbarí', 'Imán de monedas'],
+  9: ['🦅', 'Estatuilla Cóndor de los Andes', 'Cauchos de agarre: no resbalas'],
+  10: ['🦪', 'Perla de Margarita', 'El x2 dura 3 segundos más'],
+  11: ['💣', 'Cañón del Castillo de Pampatar', 'El Dardo arranca en nivel 2'],
+  12: ['👑', "Copa Leyenda del Dardo '72 + Tepuy de Oro", 'Dardo dorado y Modo Libre']
+};
+const myRewards = () => { try { return JSON.parse(store.get('ch_rewards')) || []; } catch (e) { return []; } };
+const owns = n => myRewards().includes(n);
+const giveReward = n => { if (!owns(n)) store.set('ch_rewards', JSON.stringify([...myRewards(), n])); };
+let freeMode = false;                 // Modo Libre: vidas sin límite (se gana en el nivel 12)
 let level = 1, L = LEVELS[1], SECTORS = L.sectors;
 function setLevel(n) { level = n; L = LEVELS[n]; SECTORS = L.sectors; }
 const getSector = prog => prog < 0.25 ? 0 : prog < 0.55 ? 1 : prog < 0.8 ? 2 : 3;
@@ -473,8 +543,8 @@ function moto(shirt) {                                 // motorizado con caja de
     P([0.36, 0.88, -0.95, -0.28], [0.36, 1.46, -0.95, -0.28], '#b98450', [D('r', 0.44, 0, 0.56, 1, '#e0bd86'), D('t', 0.44, 0, 0.56, 1, '#e0bd86'), D('r', 0.12, 0.18, 0.36, 0.45, '#7a5330', 12)])]);
 }
 // el Dardo 72: cada nivel añade sus mejoras a la malla
-function dart(lvl) {
-  const Y = '#1f6fe0', K = '#15161a', C1 = '#19d8ff';
+function dart(lvl, Y = '#1f6fe0') {
+  const K = '#15161a', C1 = '#19d8ff';
   const stripes = f => lvl < 2 ? [] : [D(f, 0.3, 0, 0.43, 1, K), D(f, 0.57, 0, 0.7, 1, K), D(f, 0.435, 0, 0.46, 1, C1), D(f, 0.54, 0, 0.565, 1, C1)];
   const lamps = [[0.05, 0.19], [0.21, 0.35], [0.65, 0.79], [0.81, 0.95]].map(([a, b]) => D('r', a, 0.24, b, 0.78, RED));
   const pipe = x => P([0.07, 0.2, -2.62, -2.2], [0.07, 0.33, -2.62, -2.2], '#8d949a', [D('r', 0.2, 0.2, 0.8, 0.8, '#0c0c0e')], x);
@@ -509,10 +579,14 @@ function gandola(cab) {                                // chuto alto con remolqu
 const SPECS = {
   vw: [['#4f8fbf', '#2b5270'], ['#e8ddc0', '#8f876f'], ['#c7452f', '#6e2418'], ['#6fa36a', '#3a5a37']].map(a => vw(...a)),
   gandola: ['#b23a2c', '#1f58b5', '#d98d12'].map(gandola),
+  camion: ['#c9473d', '#2f8a5a', '#3f78ad'].map(cab => compile([tyre(-0.95, -2.2, 0.46), tyre(0.95, -2.2, 0.46), tyre(-0.95, 2.2, 0.46), tyre(0.95, 2.2, 0.46),   // camión de hortalizas
+    P([1.2, 0.5, -3.5, 1.6], [1.2, 1.6, -3.5, 1.6], '#8a5a32', [D('r', 0.04, 0.1, 0.2, 0.7, RED), D('r', 0.8, 0.1, 0.96, 0.7, RED), D('r', 0, 0.75, 1, 0.85, '#5c3a1e'), D('s', 0, 0.55, 1, 0.65, '#5c3a1e')]),
+    P([1.1, 1.6, -3.3, 1.4], [0.8, 2.25, -3.0, 1.1], '#5aa832', [D('t', 0.1, 0.1, 0.35, 0.3, '#d9362b'), D('t', 0.5, 0.4, 0.8, 0.6, '#f27a2e'), D('t', 0.2, 0.65, 0.45, 0.85, '#e8d27a'), D('r', 0.1, 0.2, 0.3, 0.6, '#f27a2e'), D('r', 0.6, 0.3, 0.85, 0.7, '#d9362b')]),
+    P([1.15, 0.5, 1.9, 3.5], [1.05, 2.5, 1.95, 3.2], cab, [D('s', 0.1, 0.55, 0.9, 0.9, GLASS), D('r', 0.1, 0.6, 0.9, 0.9, GLASS)])])),
   sedan: [['#e9e7df', '#8c8a84'], ['#8e1f2d', '#4a0d16'], ['#8f979c', '#4d5357'], ['#3f6f78', '#20393e'], ['#31507f', '#1a2c49'], ['#5d6b4a', '#333c28']].map(a => sedan(...a)),
-  bus: [encava('#1f58b5'), encava('#14806a')], moto: [moto('#2b2b30'), moto('#e2572b'), moto('#2f7d4f')], dart: [2, 2, 2, 2].map(dart)      // el Dardo 72 es siempre el mismo carro
+  bus: [encava('#1f58b5'), encava('#14806a')], moto: [moto('#2b2b30'), moto('#e2572b'), moto('#2f7d4f')], dart: [2, 2, 2, 2].map(l => dart(l))     // el Dardo 72 es siempre el mismo carro
 };
-const HITBOX = { sedan: [1.65, 3.5], bus: [1.7, 4.9], moto: [1.2, 2.9], vw: [1.45, 3.1], gandola: [1.75, 6.8] };   // semiancho y semilargo de choque
+const HITBOX = { sedan: [1.65, 3.5], bus: [1.7, 4.9], moto: [1.2, 2.9], vw: [1.45, 3.1], gandola: [1.75, 6.8], camion: [1.7, 4.8] };   // semiancho y semilargo de choque
 
 /* =====================================================================
    5. ESTADO Y REGLAS DEL JUEGO
@@ -531,10 +605,17 @@ function newGame() {
     shake: 0, flash: 0, flashColor: '#fff', stateT: 0, curve: 0, carSpark: 0
   };
 }
+function applyRewards(g) {                             // ventajas de los premios ya ganados
+  if (owns(1)) g.score = 500;
+  if (owns(5)) g.shield = 1;
+  if (owns(11)) { g.carLvl = 2; g.coins = g.coinsTotal = 10; }
+  return g;
+}
 G = newGame();
 const progress = () => clamp(G.dist / LEN, 0, 1);
+let owns4 = false, perks = {};                          // premios activos en la partida (se leen al empezar)
 // Viento lateral del puente: ráfagas suaves solo en el tramo central
-const windAt = s => L.wind ? L.wind * smooth((s / LEN - 0.36) / 0.06) * (1 - smooth((s / LEN - 0.7) / 0.06)) * (0.65 + 0.35 * Math.sin(s * 0.03)) : 0;
+const windAt = s => L.wind ? L.wind * (owns4 ? 0.4 : 1) *smooth((s / LEN - 0.36) / 0.06) * (1 - smooth((s / LEN - 0.7) / 0.06)) * (0.65 + 0.35 * Math.sin(s * 0.03)) : 0;
 const playerX = () => laneX(G.lp, G.dist) + windAt(G.dist);
 
 function banner(a, b, color, dur) { G.banner = { a, b, color, t: 0, dur }; $('live').textContent = a + ' ' + (b || ''); }
@@ -564,8 +645,9 @@ function spawnRow(d, quiet) {
   let purpleFrom = -1;
   for (const lane of taken) {
     const t = Math.random();
-    let from = lane, type = t < 0.22 ? 'bus' : t < 0.44 ? 'moto' : t < 0.64 ? 'vw' : 'sedan';
-    if (L.trucks && lane >= n - (L.truckLanes || 1) && Math.random() < (L.truckRate || 0.45)) type = 'gandola';   // las gandolas van por la derecha
+    const [mb, mm, mv] = L.mix || [0.22, 0.44, 0.64];
+    let from = lane, type = t < mb ? 'bus' : t < mm ? 'moto' : t < mv ? 'vw' : 'sedan';
+    if (L.trucks && lane >= n - (L.truckLanes || 1) && Math.random() < (L.truckRate || 0.45)) type = L.truckType || 'gandola';   // las gandolas van por la derecha
     if (purpleFrom < 0 && G.dist > 120 && Math.random() < (late ? 0.5 : 0.36)) {
       const opts = [lane - 1, lane + 1].filter(l => l >= 0 && l < n && !taken.includes(l));
       if (opts.length) { from = purpleFrom = pick(opts); type = 'sedan'; }
@@ -614,7 +696,9 @@ function burst(x, y, z, n, colors, power, size, life) {
 }
 
 function crash(car) {
-  car.dead = true; G.crashes++; G.lives--;
+  car.dead = true;
+  if (G.shield) { G.shield = 0; G.inv = 1.9; audio.fx('life'); banner('ESCUDO DE LA CHINITA', 'GOLPE BLOQUEADO', C.yellow, 2); return; }
+  G.crashes++; if (!freeMode) G.lives--;
   audio.fx('crash'); vibrate([100, 50, 100]);
   const x = playerX(), cx = laneX(car.lp, G.dist + car.d);
   if (car.ped) say('cuidado');
@@ -645,7 +729,7 @@ function collect(it) {
     if (G.lives < MAX_LIVES) { G.lives++; G.floats.push({ txt: '+1 LIFE', x, t: 0, color: '#7cc4ff' }); }
     else addScore(500, 'MAX', '#7cc4ff');
   } else {
-    G.x2 = X2_TIME; audio.fx('x2'); burst(x, 1, z, 26, ['#ff3fa4', '#ffa6d6', '#fff'], 8, 0.24, 0.8);
+    G.x2 = X2_TIME + (perks[10] ? 3 : 0); audio.fx('x2'); burst(x, 1, z, 26, ['#ff3fa4', '#ffa6d6', '#fff'], 8, 0.24, 0.8);
     G.floats.push({ txt: 'x2', x, t: 0, color: C.pink });
   }
 }
@@ -656,6 +740,7 @@ function update(dt) {
   // Velocidades objetivo de cada sector
   const sec = getSector(p), q = sectorQ(p, sec);
   let tv = lerp(...SECTORS[sec].v, q), tc = lerp(...SECTORS[sec].c, q);
+  if (perks[2]) tc *= 0.96;
   if (state === 'dying') tv = 0;
   G.slow = Math.min(1, G.slow + dt * 0.45);
   const ease = 1 - Math.exp(-dt * (state === 'dying' ? 3 : 1.6));
@@ -664,14 +749,14 @@ function update(dt) {
   G.dist += v * dt;
   // Curvas: suaves a la derecha en Petare, casi recta en La Urbina, pronunciadas en Altamira
   const st = sectorT(G.dist), i0 = Math.min(2, st | 0), at = a => lerp(a[i0], a[i0 + 1], st - i0);
-  G.bend = (level === 2 ? 0.2 + at([0.9, 1.3, 1.5, 0.8]) * Math.sin(G.dist * 0.017) : at([0.45, 0, 0, 0]) + at([0.4, 0.25, 1, 0.4]) * Math.sin(G.dist * 0.0125)) * clamp(G.dist / 150, 0, 1) * clamp((LEN + 60 - G.dist) / 300, 0, 1);
+  G.bend = (L.bend ? L.bend[0] + at(L.bend[1]) * Math.sin(G.dist * L.bend[2]) : level === 2 ?0.2 + at([0.9, 1.3, 1.5, 0.8]) * Math.sin(G.dist * 0.017) : at([0.45, 0, 0, 0]) + at([0.4, 0.25, 1, 0.4]) * Math.sin(G.dist * 0.0125)) * clamp(G.dist / 150, 0, 1) * clamp((LEN + 60 - G.dist) / 300, 0, 1);
   G.curve = G.bend * 0.0015; G.lvlT = Math.max(0, G.lvlT - dt * 0.9);
 
   // Jugador
   const last_ = Math.floor(lanesAt(G.dist + 12) + 0.15) - 1;
   if (G.lane > last_) G.lane = last_;   // el carril de la derecha se acaba
   const before = G.lp;
-  G.lp += (G.lane - G.lp) * (1 - Math.exp(-dt * (G.carLvl > 3 ? 12 : 10)));
+  G.lp += (G.lane - G.lp) * (1 - Math.exp(-dt * ((L.wet && !perks[9] ? 7 : G.carLvl > 3 ? 12 : 10) + (perks[7] ? 2 : 0))));   // mojado resbala; el tambor mejora la suspensión
   G.lv = (G.lp - before) / dt;
   if (G.inv > 0) G.inv -= dt;
   if (G.x2 > 0 && live) G.x2 = Math.max(0, G.x2 - dt);
@@ -714,7 +799,7 @@ function update(dt) {
     const dx = Math.abs(laneX(c.lp, G.dist + c.d) - px);
     if (G.inv <= 0 && dx < HITBOX[c.type][0] && Math.abs(c.d) < HITBOX[c.type][1]) { crash(c); if (state !== 'play') break; }
     else if (was > 0 && c.d <= 0 && dx < 3.6 && G.inv <= 0 && G.time - G.lastMove < 0.42) {
-      G.near++; addScore(50, '¡CASI!', C.green); audio.fx('near');
+      G.near++; addScore(50, '¡CASI!', C.green); audio.fx(perks[3] ? 'horn' : 'near');
     }
   }
   if (G.ped) {
@@ -725,7 +810,7 @@ function update(dt) {
   }
   for (const it of G.items) {
     it.d -= closing * dt;
-    if (live && !it.dead && Math.abs(it.d) < 2.4 && Math.abs(laneX(it.lp, G.dist + it.d) - px) < 1.5) collect(it);
+    if (live && !it.dead && Math.abs(it.d) < 2.4 && Math.abs(laneX(it.lp, G.dist + it.d) - px) < (perks[8] && it.type === 'coin' ? 3.6 : 1.5)) collect(it);
   }
   G.cars = G.cars.filter(c => !c.dead && c.d > -12 && c.d < 260);
   G.items = G.items.filter(i => !i.dead && i.d > -12 && i.d < 260);
@@ -743,7 +828,8 @@ function update(dt) {
 
   // Cambios de estado
   if (live && G.dist >= LEN) {
-    state = 'finish'; G.stateT = 0; G.inv = 0; G.lifeBonus = G.lives * 1000; G.score += G.lifeBonus;
+    state = 'finish'; G.stateT = 0; G.inv = 0; G.lifeBonus = G.lives * 1000; G.score += G.lifeBonus + (perks[6] ? 1000 : 0);
+    G.newReward = !owns(level); giveReward(level);   // el premio se guarda al cruzar la meta
     audio.stop(); audio.fx('horn'); vibrate([80, 60, 200]);
     banner('LLEGASTE AL', L.finish, C.yellow, 2.3); if (L.arrive) playMp3(L.arrive, 1.4); else say('bandera', 1.4); G.flash = 0.5; G.flashColor = '#fff';
   }
@@ -842,13 +928,14 @@ function drawSky() {
   ctx.fillStyle = gSky; ctx.fillRect(-20, -20, VW + 40, hor + 24);
   ctx.globalAlpha = 0.85; ctx.drawImage(clouds, -80 + Math.sin(G.time * 0.02) * 60, hor * 0.1, VW + 160, hor * 0.6); ctx.globalAlpha = 1;
   glow(VW * 0.94, hor * 0.5, 230, '#fff2c4', 0.75);
-  const mh = hor * lerp(0.6, 0.68, Math.max(0, 1 - Math.abs(t - 1))); if (level !== 4) ctx.drawImage(avila, off, hor - mh + 4, BW, mh);   // en La Urbina se ve despejado
+  const mh = hor * lerp(0.6, 0.68, Math.max(0, 1 - Math.abs(t - 1))); if (level < 4) ctx.drawImage(avila, off, hor - mh + 4, BW, mh);   // en La Urbina se ve despejado
   if (level === 2) {                                   // valle de Caracas a la izquierda, El Ávila encima a la derecha
     ctx.drawImage(backs[3], off - 190, hor - 74, BW * 0.75, 80);
     ctx.drawImage(avila, off + 190, hor - mh * 1.25 + 4, BW * 1.05, mh * 1.25);
   } else if (level === 3) {                            // cerros verdes a ambos lados de la subida
     ctx.drawImage(avila, off - 210, hor - mh + 4, BW, mh); ctx.drawImage(avila, off + 200, hor - mh * 1.1 + 4, BW, mh * 1.1);
-  } else if (level === 4) {                            // Maracaibo al otro lado del lago, muy bajita
+  } else if (level > 4) drawHorizon(off);
+  else if (level === 4) {                              // Maracaibo al otro lado del lago, muy bajita
     ctx.drawImage(backs[3], off - 40, hor - 34, BW * 0.7, 38);
   } else for (const i of [0, 2, 3]) { const a = clamp(1 - Math.abs(t - i), 0, 1); if (a > 0) { ctx.globalAlpha = a; ctx.drawImage(backs[i], off * 1.15 - 20, hor - 150, BW * 1.1, 156); } }
   ctx.globalAlpha = 1;
@@ -957,6 +1044,98 @@ function drawPila(z) {                                 // pilas gigantes en "A" 
     box(x - 0.9, x + 0.9, H - 1, H + 1, z, z + 2.2, '#cfccc2', '#c2bfb5', '#8f8d86');
   }
 }
+/* --- Niveles 5 al 12: horizonte, terreno y laterales -------------------- */
+function peak(x, w, h, color, flat = 0, cap) {          // montaña (flat > 0: tepuy de cima plana; cap: nieve)
+  quad(x - w, hor + 4, x - flat - 2, hor - h, x + flat + 2, hor - h, x + w, hor + 4, color);
+  if (cap) quad(x - w * 0.22, hor - h * 0.76, x - 2, hor - h, x + 2, hor - h, x + w * 0.22, hor - h * 0.76, cap);
+}
+function drawHorizon(off) {
+  const o = off + (BW - VW) / 2, k = L.sky;
+  if (L.sun) glow(VW * 0.8, hor * 0.25, 190, '#fff6b0', 1);
+  if (k === 'city') ctx.drawImage(backs[3], off, hor - 60, BW, 64);
+  if (k === 'mountains') for (const [x, w, h, c] of [[40, 210, 150, '#4d7a55'], [500, 230, 170, '#3f6b4a'], [260, 180, 90, '#6f967a']]) peak(x + o, w, h, c);
+  if (k === 'snow') for (const [x, w, h] of [[60, 190, 190], [480, 200, 210], [250, 150, 140]]) peak(x + o, w, h, '#6b7890', 0, '#f4f8ff');
+  if (k === 'tepuy') { peak(90 + o, 130, 120, '#7d6a78', 70); peak(440 + o, 150, 150, '#6b5a6c', 85); ctx.fillStyle = '#9b8a94'; ctx.fillRect(20 + o, hor - 116, 140, 6); ctx.fillRect(355 + o, hor - 146, 170, 6); }
+  if (k === 'sea') { ctx.fillStyle = '#1aa6c9'; ctx.fillRect(-20, hor - 22, VW + 40, 26); glow(VW * 0.3, hor - 26, 90, '#ffcf7a', sectorT(G.dist) > 2 ? 1 : 0.35); peak(470 + o, 110, 34, '#5b7f62'); }
+}
+const inSpan = (p, span) => span && p >= span[0] && p < span[1];
+function drawLand(base) {
+  ribbon(s => -90, s => -halfAt(s) - 4.8, L.land); ribbon(s => halfAt(s) + 4.8, s => 90, L.land);
+  const w = L.water;
+  if (w) for (const side of [-1, 1]) {
+    if (w[0] && side !== w[0]) continue;
+    const edge = s => side * (halfAt(s) + 5.5), far = s => inSpan(s / LEN, [w[1], w[2]]) ? side * 90 : edge(s);
+    ribbon(side < 0 ? far : edge, side < 0 ? edge : far, '#1d8fc4');
+    for (let i = Math.floor((base + 130) / 6); i * 6 > base + 6; i--) if (inSpan(i * 6 / LEN, [w[1], w[2]])) {
+      const z = i * 6 - base, x = side * (halfAt(i * 6) + 9 + hash(i, side + 3) * 30);
+      ground(x, x + 1 + hash(i, 4) * 3, z, z + 0.5, '#7fd0ea');
+      if (i % 9 === 0 && z > NEAR) box(x - 1.3, x + 1.3, 0, 0.7, z, z + 4, ['#e8455a', '#f2b81f', '#2f8a5a'][i % 3 < 0 ? 0 : (i / 9 | 0) % 3], '#e8e6de', '#8a8478');   // peñeros
+    }
+  }
+  if (L.median) ribbon(s => -0.2, s => 0.2, '#4f8a3a');
+  if (L.wet) for (let i = Math.floor((base + 90) / 9); i * 9 > base + 6; i--) ground(-3 + hash(i, 2) * 4, -1 + hash(i, 2) * 4, i * 9 - base, i * 9 - base + 4, 'rgba(190,220,255,.22)');
+}
+const WALLS = ['slope', 'rock', 'falls', 'houses', 'mall', 'port', 'jungle'];
+function drawTheme(i, z, big) {
+  const s = G.dist + z - ZP, scene = L.scenes.reduce((a, b) => s / LEN >= b[0] ? b : a);
+  for (const side of [-1, 1]) {
+    const type = scene[side < 0 ? 1 : 2], q = hash(i, side + 70), e = halfAt(s), n = Math.max(NEAR, z);
+    if (WALLS.includes(type) !== big || z + 9 <= NEAR) continue;
+    const slab = (a, w, y0, y1, c, z1 = z + 11.2) => box(side > 0 ? e + a : -e - a - w, side > 0 ? e + a + w : -e - a, y0, y1, n, z1, shade(c, 1.1), c, shade(c, 0.75));
+    if (type === 'slope') drawSlope(i, z, side);
+    else if (type === 'rock' || type === 'falls') {
+      for (let t = 2; t >= 0; t--) slab(3.6 + t * 2.2, 3, 0, 6 + t * 5 + hash(i, t) * 4, ['#8a7560', '#6f6255', '#7d6c5c'][t]);
+      if (type === 'falls' && q < 0.35 && z > NEAR) { slab(3.4, 0.3, 0, 9, '#cfeeff', z + 2.5); glow(sx(side * (e + 3.4), z), sy(0.5, z), 26 * f / z / 10, '#ffffff', 0.8); }
+      else if (type === 'falls' && z > NEAR && z < 90) tree(side * (e + 3.8), z + 4, 4, 1.2, q);
+    } else if (type === 'houses') {
+      const c = ['#e8455a', '#2fa8d8', '#f2b81f', '#43b36b', '#a861c9', '#f27a2e'][q * 6 | 0], h = 3.4 + hash(i, side) * 2;
+      slab(6, 5, 0, h, c, z + 8.5); slab(5.7, 5.6, h, h + 0.8, '#a8503a', z + 8.5);
+      if (z > NEAR) slab(5.95, 0.1, 0.2, 2.2, '#4a3a5a', z + 1.4);
+    } else if (type === 'mall') {
+      const h = 7 + q * 9; slab(7, 7, 0, h, ['#d8dde6', '#e9d9c2', '#b9d6e2'][q * 3 | 0], z + 10);
+      for (let y = 1.5; y < h - 1; y += 2.4) slab(6.9, 0.1, y, y + 1, '#ffd96a', z + 9);
+    } else if (type === 'port') {
+      slab(9, 4, 0, 2.6, ['#c9473d', '#3f78ad', '#e3b23a'][q * 3 | 0], z + 9);
+      if (i % 4 === 0) { slab(15, 1, 0, 17, '#e8b02a', z + 1); slab(9, 9, 16, 17, '#e8b02a', z + 1); }
+    } else if (type === 'jungle') {
+      for (let t = 0; t < 3; t++) { const x = side * (e + 3 + t * 1.7); if (z > NEAR) { quad(sx(x, z), sy(0, z), sx(x + 0.45, z), sy(0, z), sx(x - side * 2.4 + 0.45, z), sy(13 - t * 2, z), sx(x - side * 2.4, z), sy(13 - t * 2, z), t % 2 ? '#8fae3a' : '#b4c653'); tree(x - side * 1.6, z + 2, 8 - t, 1.6, q + t); } }
+      slab(8, 6, 0, 9 + q * 4, '#245a2c');
+    } else if (z <= NEAR) continue;
+    else if (type === 'palms' || type === 'beach') { palm(side * (e + 3 + q * 2), z + 4, q); if (type === 'beach' && q < 0.3) box(side * (e + 7) - 1, side * (e + 7) + 1, 0, 0.6, z, z + 3.5, '#f2b81f', '#d8a010', '#9a7408'); }
+    else if (type === 'stalls') { if (i % 3 === 0) { stall(side * (e + 3), z + 2, q); person(side * (e + 3.8), z + 4, 0, q); if (f / z > 7) pxText(ctx, 'EMPANADAS', sx(side * (e + 3.4), z), sy(4.3, z), 0.075 * f / z, '#ffe58a', 0.5, '#07040f'); } else palm(side * (e + 4), z + 4, q); }
+    else if (type === 'mangrove') for (let t = 0; t < 2; t++) { const x = side * (e + 3 + t * 2.4); ctx.fillStyle = t ? '#2f7a48' : '#3f9a55'; ctx.beginPath(); ctx.ellipse(sx(x, z + t * 3), sy(0.7, z + t * 3), 1.6 * f / (z + t * 3), 1 * f / (z + t * 3), 0, 0, 7); ctx.fill(); }
+    else if (type === 'frailejon') for (let t = 0; t < 3; t++) {
+      const x = side * (e + 2 + t * 2.2 + hash(i, t)), zz = z + t * 2.7, k = f / zz, h = 0.8 + hash(t, i) * 1.2;
+      box(x - 0.18, x + 0.18, 0, h, zz, zz + 0.3, '#7a6a48', '#6a5a3a', '#4a3f2a');
+      for (let j = 0; j < 7; j++) { ctx.fillStyle = j % 2 ? '#b9c9a8' : '#dfe8d0'; ctx.beginPath(); ctx.ellipse(sx(x, zz), sy(h + 0.25, zz), 0.65 * k, 0.16 * k, j * 0.45, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#f2d23a'; ctx.fillRect(sx(x, zz) - 0.12 * k, sy(h + 0.75, zz), 0.24 * k, 0.24 * k);
+    } else { if (q < 0.12) tree(side * (e + 7 + q * 40), z + 4, 0, 0.8, q * 8); for (let t = 0; t < 4; t++) { const x = side * (e + 2 + hash(i, t + side) * 14); ground(x, x + 0.7, z + t * 2, z + t * 2 + 0.8, '#b9b95a', 0.05); } }
+  }
+}
+function drawArch(z) {                                 // túnel iluminado o túnel de bambú
+  if (z <= NEAR) return;
+  const e = halfAt(G.dist + z - ZP) + 1.8, y = camH + 1.5, c = L.bamboo ? ['#8fae3a', '#6d8c2a', '#4a651c'] : ['#6e6a66', '#57534f', '#3b3835'];
+  for (const s of [-1, 1]) box(s > 0 ? e : -e - 1.6, s > 0 ? e + 1.6 : -e, 0, y, z, z + (L.bamboo ? 1 : 5), ...c);
+  box(-e - 1.6, e + 1.6, y, y + 2, z, z + (L.bamboo ? 1 : 5), ...c);
+  if (L.bamboo) for (let x = -e; x < e; x += 2) tree(x, z + 0.5, y + 1, 1.3, hash(x, 3));
+  else for (const x of [-e * 0.5, e * 0.5]) { box(x - 0.5, x + 0.5, y - 0.2, y, z + 1, z + 2, '#fff2a8', '#ffe066', '#d9b830'); glow(sx(x, z + 1), sy(y - 0.3, z + 1), Math.min(60, f / z * 2), '#ffe680', 0.7); }
+}
+function drawGoal(z) {                                 // llegada de cada ciudad (niveles 5 al 12)
+  if (z <= NEAR) return;
+  const k = f / z, X = x => sx(x, z), Y = y => sy(y, z);
+  const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(X(x), Y(y + h), w * k, h * k); };
+  const dome = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X(x), Y(y), r * k, Math.PI, 0); ctx.fill(); };
+  const top = camH + 1;
+  for (const s of [-1, 1]) box(s * 7.6 - 0.5, s * 7.6 + 0.5, 0, top, z, z + 0.8, '#eee', '#ddd', '#999');
+  if (level === 5) { rect(-9, top, 18, 3.4, '#f2c230'); rect(-9, top + 3.4, 18, 0.5, '#fff'); for (const x of [-7.5, 7.5]) { rect(x - 1.6, top + 3.4, 3.2, 4, '#f2c230'); rect(x - 0.5, top + 4.4, 1, 2, '#fff'); dome(x, top + 7.4, 1.8, '#fff'); } dome(0, top + 3.9, 3, '#fff'); rect(-0.15, top + 6.8, 0.3, 1.6, '#f2c230'); }
+  if (level === 6) { for (const s of [-1, 1]) { rect(s * 10 - 0.4, 0, 0.8, top + 7, '#e8b02a'); rect(s > 0 ? 3 : -10, top + 6.2, 7, 0.8, '#e8b02a'); } rect(-9, top, 18, 3, '#1f58b5'); }
+  if (level === 7) { rect(-9, top, 18, 3, '#2a8a62'); for (const [x, c] of [[-6, '#e8455a'], [0, '#f2b81f'], [6, '#2fa8d8']]) { rect(x - 2, top + 3, 4, 2.4, c); rect(x - 2.3, top + 5.4, 4.6, 0.8, '#a8503a'); } }
+  if (level === 8) { rect(-9, top, 18, 3, '#a8503a'); rect(7, top + 3, 0.5, 6, '#888'); ctx.strokeStyle = '#333'; ctx.lineWidth = Math.max(1, 0.1 * k); ctx.beginPath(); ctx.moveTo(X(-12), Y(top + 5)); ctx.lineTo(X(12), Y(top + 9)); ctx.stroke(); rect(-4, top + 3.8, 3, 2.2, '#e0463c'); }
+  if (level === 9) { rect(-9, top, 18, 3, '#7d766c'); rect(-2.5, top + 3, 5, 2.5, '#958d80'); rect(-0.7, top + 5.5, 1.4, 2.4, '#3a3a3e'); for (const s of [-1, 1]) quad(X(0), Y(top + 7.4), X(s * 6), Y(top + 9.6), X(s * 4), Y(top + 7.6), X(0), Y(top + 6.2), '#2b2b30'); dome(0, top + 7.8, 0.7, '#f4f4f4'); }
+  if (level === 10 || level === 11) { rect(-9, top, 18, 3, '#b9996a'); for (let x = -9; x < 9; x += 2) rect(x, top + 3, 1.2, 1, '#b9996a'); for (const x of [-9.5, 8]) { rect(x, top, 1.5, 5, '#a98a5c'); dome(x + 0.75, top + 5, 0.9, '#8d7248'); } rect(-0.1, top + 3, 0.2, 4, '#555'); rect(0.1, top + 6, 2, 0.34, '#ffd21f'); rect(0.1, top + 5.66, 2, 0.34, '#1c4fa3'); rect(0.1, top + 5.32, 2, 0.34, '#d52b1e'); }
+  if (level === 12) { rect(-9, top, 18, 3.2, '#1f6b3a'); for (let i = 0; i < 9; i++) rect(-9 + i * 2, top + 3.2, 1, 0.7, ['#ffd21f', '#1c4fa3', '#d52b1e'][i % 3]); pxText(ctx, '¡GRAN FINAL!', X(0), Y(top + 6.2), 0.16 * k, '#ffd21f', 0.5, '#07040f'); }
+  pxText(ctx, L.finish, X(0), Y(top + 2.1), Math.min(0.12, 17 / (L.finish.length * 6)) * k, '#fff', 0.5, '#07040f');
+}
 function drawRoad() {
   const base = G.dist - ZP;
   ctx.fillStyle = mixSector(GROUND); ctx.fillRect(0, hor, VW, VH - hor);
@@ -969,6 +1148,7 @@ function drawRoad() {
   }
   if (level === 3) for (const side of [-1, 1]) ribbon(s => side < 0 ? -90 : halfAt(s) + 2.4, s => side < 0 ? -halfAt(s) - 2.4 : 90, '#5d8a45');   // monte verde
   if (level === 4) drawLake(base);
+  if (level > 4) drawLand(base);
   if (level === 2) {                                   // Cota Mil: el valle abajo a la izquierda y tierra/roca a la derecha
     ribbon(s => -90, s => -halfAt(s) - 3.6, '#8aa6a6');
     for (let i = Math.floor((base + 150) / 6); i * 6 > base + 6; i--) for (let k = 0; k < 5; k++) {
@@ -1207,13 +1387,16 @@ function drawScenery() {
   for (let i = Math.floor((base - 8) / 11); i * 11 < base + 165; i++) list.push([i * 11 - base, 0, i]);
   for (let i = Math.floor((base - 5) / 9); i * 9 < base + 100; i++) list.push([i * 9 - base, 1, i]);
   if (level === 4) for (const p of [0.3, 0.39, 0.48, 0.57, 0.66, 0.75]) { const z = p * LEN - base; if (z > NEAR && z < 600) list.push([z, 3]); }
-  for (const [p, name] of level === 4 ? [[0.09, 'STA RITA'], [0.9, 'MARACAIBO']] : level === 3 ?[[0.1, 'VALENCIA'], [0.3, 'MARACAY'], [0.47, 'PUENTE'], [0.68, 'VALENCIA'], [0.88, 'TAZÓN']]
-    : level === 2 ? [[0.12, 'SEBUCAN'], [0.3, 'PUENTE'], [0.75, 'MARIPEREZ']] : DECKS) { const z = p * LEN - base; if (z > -8 && z < 190) list.push([z, 2, name]); }
+  for (const [a, b] of L.tunnels || []) for (let s = a * LEN; s < b * LEN; s += 7) { const z = s - base; if (z > NEAR && z < 170) list.push([z, 4]); }
+  for (const [p, name] of L.signs || (level === 4 ?[[0.09, 'STA RITA'], [0.9, 'MARACAIBO']] : level === 3 ?[[0.1, 'VALENCIA'], [0.3, 'MARACAY'], [0.47, 'PUENTE'], [0.68, 'VALENCIA'], [0.88, 'TAZÓN']]
+    : level === 2 ? [[0.12, 'SEBUCAN'], [0.3, 'PUENTE'], [0.75, 'MARIPEREZ']] : DECKS)) { const z = p * LEN - base; if (z > -8 && z < 190) list.push([z, 2, name]); }
   const ob = 0.71 * LEN - base; if (level === 1 && ob > NEAR && ob < 620) list.push([ob, 3]);
   list.sort((a, b) => b[0] - a[0]);
   for (const [z, kind, i] of list) {
-    ctx.globalAlpha = clamp(([165, 100, 190, 620][kind] - z) / (kind === 3 ? 200 : 30), 0, 1);
+    ctx.globalAlpha = clamp(([165, 100, 190, 620, 175][kind] - z) / (kind === 3 ? 200 : 30), 0, 1);
     if (kind === 2) drawDeck(i, z); else if (kind === 3) (level === 4 ? drawPila : drawObelisk)(z);
+    else if (kind === 4) drawArch(z);
+    else if (level > 4) drawTheme(i, z, !kind);
     else if (level === 4) { if (kind) for (const side of [-1, 1]) drawZulia(i, side, z); }
     else if (level === 2) kind ? drawCotaSide(i, z) : drawSlope(i, z);
     else if (level === 3) for (const side of [-1, 1]) {   // Hoyo de la Puerta: cerros a ambos lados
@@ -1321,6 +1504,7 @@ function drawTeleferico(z) {                           // estación del Telefér
 function drawGantry(z) {                               // arco de entrada al Terminal La Bandera
   if (level === 2) return drawTeleferico(z);
   if (level === 3) return drawPeaje(z);
+  if (level > 4) return drawGoal(z);
   if (level === 4) {                                   // arco de llegada a San Francisco
     if (z <= NEAR) return;
     for (const s of [-1, 1]) box(s * 6.8 - 0.4, s * 6.8 + 0.4, 0, camH + 3.4, z, z + 0.8, '#ffd45c', '#f2b01e', '#a87409');
@@ -1354,8 +1538,15 @@ function drawPeaje(z) {                                // casetas del Peaje de T
   pxText(ctx, 'PEAJE DE TAZÓN', sx(0, z), sy(y + 1.8, z), 0.12 * f / z, '#163f85', 0.5, null);
 }
 function drawFog() {                                   // bancos de neblina del tramo alto (la zona cercana queda despejada)
-  if (level !== 3) return;
-  const p = G.dist / LEN, a = smooth((p - 0.48) / 0.06) * (1 - smooth((p - 0.9) / 0.06));
+  const p = G.dist / LEN, band = level === 3 ? [0.48, 0.9, 1] : L.fog;
+  if ((L.tunnels || []).some(t => inSpan(p, t))) { ctx.fillStyle = 'rgba(8,8,18,.28)'; ctx.fillRect(-20, -20, VW + 40, VH + 40); }
+  if (inSpan(p, L.rain)) {                             // lluvia tropical ligera
+    ctx.strokeStyle = 'rgba(200,225,255,.45)'; ctx.lineWidth = 1.2; ctx.beginPath();
+    for (let i = 0; i < 70; i++) { const x = hash(i, 1) * (VW + 120) - 60, y = (hash(i, 2) * VH + G.time * 900) % VH; ctx.moveTo(x, y); ctx.lineTo(x - 7, y + 26); }
+    ctx.stroke();
+  }
+  if (!band) return;
+  const a = smooth((p - band[0]) / 0.06) * (1 - smooth((p - band[1]) / 0.06)) * band[2];
   if (a <= 0) return;
   const d = a * (0.85 + 0.15 * Math.sin(G.dist * 0.02)), g = ctx.createLinearGradient(0, hor - 140, 0, hor + 250);
   g.addColorStop(0, 'rgba(214,222,226,0)'); g.addColorStop(0.3, `rgba(214,222,226,${0.85 * d})`);
@@ -1504,12 +1695,15 @@ function drawPrize(t) {                                // premio al llegar: la c
   ctx.save(); ctx.rotate(t * 0.7); ctx.fillStyle = 'rgba(255,210,31,.28)';
   for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(230, -30); ctx.lineTo(230, 30); ctx.fill(); }
   ctx.restore();
-  [drawArepa, drawFresas, drawCachapa, drawPatacon][level - 1](oval);   // cada nivel, un premio distinto
+  const food = [drawArepa, drawFresas, drawCachapa, drawPatacon][level - 1];   // cada nivel, un premio distinto
+  if (food) food(oval); else { ctx.font = '150px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(REWARDS[level][0], 0, 0); }
   ctx.restore();
   if (t < 0.4) return;
   pxText(ctx, '¡PREMIO!', x, VH * 0.27, 7, C.yellow, 0.5);
   pxText(ctx, '¡TE GANASTE', x, VH * 0.62, 5, '#fff', 0.5);
-  pxText(ctx, L.prize.text, x, VH * 0.62 + 52, L.prize.text.length > 16 ? 4 : 5, '#ff8f2e', 0.5);
+  const words = (L.prize.text || REWARDS[level][1].toUpperCase() + '!').split(' '), lines = [''];
+  for (const w of words) { const last = lines.length - 1; if ((lines[last] + ' ' + w).trim().length > 22) lines.push(w); else lines[last] = (lines[last] + ' ' + w).trim(); }
+  lines.forEach((t2, i) => pxText(ctx, t2, x, VH * 0.62 + 52 + i * 34, 4, '#ff8f2e', 0.5));
 }
 function render() {
   ctx.setTransform(S, 0, 0, S, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -1541,9 +1735,13 @@ function showScreen(titles, html, btn, action) {
 const SUNSET = ['#fff3a0', '#ffb52e', '#ff3f8e'], ICE = ['#ffffff', '#7df3ff', '#19a8ff'];
 const unlocked = () => clamp(+store.get('ch_unlocked') || 1, 1, Object.keys(LEVELS).length);
 function showMenu(n = unlocked()) {                    // flechas < > para elegir entre los niveles desbloqueados
-  setLevel(clamp(n, 1, unlocked())); state = 'menu'; G = newGame();
+  for (let i = 1; i < unlocked(); i++) giveReward(i);  // premios de los niveles ya superados
+  SPECS.dart = [0, 1, 2, 3].map(() => dart(2, owns(12) ? '#f2c230' : '#1f6fe0'));   // edición dorada tras la Gran Final
+  setLevel(clamp(n, 1, unlocked())); state = 'menu'; G = applyRewards(newGame());
   const max = unlocked(), arrow = (d, t) => `<button type="button" class="lv" data-d="${d}" aria-label="${d < 0 ? 'Nivel anterior' : 'Nivel siguiente'}"${level + d < 1 || level + d > max ? ' disabled' : ''}>${t}</button>`;
-  showScreen(level === 4
+  showScreen(L.title
+    ? [label(L.title[0], L.title[0].length > 10 ? 7 : 9, SUNSET, '#5c1a0d'), label(L.title[1], L.title[1].length > 10 ? 7 : 9, ICE, '#0d2d6b'), label(L.title[2], L.title[2].length > 24 ? 2 : 3, [C.yellow], '#07131f')]
+    : level === 4
     ? [label('PUENTE', 11, SUNSET, '#5c1a0d'), label('DEL LAGO', 10, ICE, '#0d2d6b'), label('SANTA RITA - SAN FRANCISCO', 3, [C.yellow], '#07131f')]
     : level === 3
     ? [label('AUTOPISTA', 9, ['#dff3ff', '#6fc3ff', '#1f58b5'], '#0b1f4a'), label('REGIONAL', 9, SUNSET, '#5c1a0d'), label('EL VALLE - PEAJE DE TAZON', 3, [C.yellow], '#07131f')]
@@ -1551,11 +1749,14 @@ function showMenu(n = unlocked()) {                    // flechas < > para elegi
     ? [label('CARACAS', 11, SUNSET, '#5c1a0d'), label('HIGHWAY', 11, ICE, '#0d2d6b'), label('PETARE - PLAZA VENEZUELA', 3, [C.yellow], '#07131f')]
     : [label('COTA MIL', 11, ['#e9ffd0', '#7ee05a', '#1f8a4c'], '#0d3320'), label('AV. BOYACA', 8, ICE, '#0d2d6b'), label('EL MARQUES - MARIPEREZ', 3, [C.yellow], '#07131f')],
     `<div class="lvbar">${arrow(-1, '&lt;')}<span>NIVEL ${level}${max < 2 ? ' · completa este para desbloquear el 2' : ''}</span>${arrow(1, '&gt;')}</div>` +
-    'Desliza o toca un lado de la pantalla para cambiar de carril. Cada 10 monedas mejoran el Dardo 72.<br>En PC: <b>← →</b> o <b>A D</b>. Silencio: <b>M</b>. Pausa: <b>P</b>.', 'JUGAR', startGame);
+    'Desliza o toca un lado de la pantalla para cambiar de carril. Cada 10 monedas mejoran el Dardo 72.<br>En PC: <b>← →</b> o <b>A D</b>. Silencio: <b>M</b>. Pausa: <b>P</b>.' +
+    `<details class="coll"><summary>MIS PREMIOS ${myRewards().length}/12 ${myRewards().map(i => REWARDS[i][0]).join('')}</summary><ul>${Object.entries(REWARDS).map(([i, [icon, name, perk]]) => owns(+i) ? `<li>${icon} <b>${name}</b>: ${perk}</li>` : `<li>🔒 Nivel ${i}</li>`).join('')}</ul></details>` +
+    (owns(12) ? `<button type="button" class="libre" aria-pressed="${freeMode}">MODO LIBRE: ${freeMode ? 'SÍ' : 'NO'}</button>` : ''), 'JUGAR', startGame);
 }
-$('info').addEventListener('click', e => { const b = e.target.closest('.lv'); if (b && !b.disabled) showMenu(level + +b.dataset.d); });
+$('info').addEventListener('click', e => { const b = e.target.closest('.lv'); if (b && !b.disabled) showMenu(level + +b.dataset.d); if (e.target.closest('.libre')) { freeMode = !freeMode; showMenu(level); } });
 function startGame() {
-  audio.init(); loadVoices(); stopVoice(); G = newGame(); state = 'play'; $('screen').hidden = true; $('go').blur();
+  audio.init(); loadVoices(); stopVoice(); G = applyRewards(newGame()); state = 'play';
+  perks = Object.fromEntries(myRewards().map(i => [i, true])); owns4 = !!perks[4]; $('screen').hidden = true; $('go').blur();
   if (L.cue) loadMp3(L.cue.file).catch(() => {});
   if (L.arrive) loadMp3(L.arrive).catch(() => {});
   audio.suspend(false); audio.start(); banner(L.queueFrom, 'DESLIZA PARA ESQUIVAR', C.orange, 2.4); last = performance.now();
@@ -1574,7 +1775,8 @@ function showComplete() {
   showScreen([label('STAGE ' + level, 8, ICE, '#0d2d6b'), label('COMPLETE!', 9, SUNSET, '#3d0d5c')], table([
     ['Monedas', `${G.coins} / ${G.coinsTotal}`], ['Pases al límite', G.near], ['Choques', G.crashes], ['Nivel del Dardo', G.carLvl + ' / 4'],
     ['Bonus por vidas', '+' + fmt(G.lifeBonus)], ['Tiempo', `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`],
-    ...(L.prize ? [['Premio', L.prize.row]] : []), ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]), LEVELS[next] ? 'SIGUIENTE NIVEL' : 'MENÚ', () => showMenu(LEVELS[next] ? next : level));
+    ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]) +
+    `<div class="won">${G.newReward ? 'PREMIO DESBLOQUEADO' : 'TU PREMIO'}<br>${REWARDS[level][0]} <b>${REWARDS[level][1]}</b></div>`,LEVELS[next] ? 'SIGUIENTE NIVEL' : 'MENÚ', () => showMenu(LEVELS[next] ? next : level));
 }
 function showOver() {
   state = 'over'; $('live').textContent = 'Game over';
@@ -1630,7 +1832,7 @@ window.addEventListener('keydown', e => {
   else if (k === 'p' || k === 'escape') state === 'paused' ? resume() : pause();
 });
 // Bloqueo de scroll, zoom, pull-to-refresh y menú contextual
-document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.coll ul'))) e.preventDefault(); }, { passive: false });   // la lista de premios sí se desliza
 for (const ev of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick', 'dragstart', 'selectstart'])
   document.addEventListener(ev, e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
