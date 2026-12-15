@@ -1,5 +1,5 @@
 // Modo sin internet. Si hay red se usa la versión nueva; si no, la guardada.
-const CACHE = 'dardo72-v14';
+const CACHE = 'dardo72-v15';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'privacidad.html', 'splash.jpg',
   'audios/(Plaza%20Las%20Hero%C3%ADnas%20%20Telef%C3%A9rico%20Mukumbar%C3%AD).mp3',
   'audios/Asfalto%20mojado%20%20Neblina%20helada.mp3',

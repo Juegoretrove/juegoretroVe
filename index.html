@@ -251,6 +251,8 @@ const cash = () => +store.get('ch_cash') || 0, addCash = n => store.set('ch_cash
 const garage = () => { const p = jget('ch_parts', {}), c = CARS[jget('ch_car', 0)] || CARS[0], u = {}; for (const k in PARTS) u[k] = Math.min(PARTS[k][2].length, (p[k] || 0) + (c[3][k] || 0)); return u; };
 const BOSSES = ['EL TIGRE DE PETARE', 'EL FRESERO LOCO', 'LA GANDOLERA', 'EL PIRATA DEL LAGO', 'EL CEPILLAO', 'EL CONTRABANDISTA',
   'EL TAMBORERO', 'EL PAPERO', 'EL CONDOR NEGRO', 'EL PIRATA DE LA PERLA', 'EL CAÑONERO', 'EL REY DE LA SABANA'];
+// Tramos con barrios a los lados: desde las casas lanzan piedras a tu carril
+const BARRIOS = { 1: [[0.02, 0.2]], 2: [[0.55, 0.7]], 3: [[0.3, 0.45]], 4: [[0.85, 0.97]], 5: [[0.45, 0.6]], 6: [[0.05, 0.2]], 7: [[0.82, 0.95]], 8: [[0.1, 0.25]], 9: [[0.78, 0.92]], 10: [[0.5, 0.65]], 11: [[0.15, 0.35]], 12: [[0.3, 0.42]] };
 let freeMode = false;                 // Modo Libre: vidas sin límite (se gana en el nivel 12)
 let level = 1, L = LEVELS[1], SECTORS = L.sectors;
 function setLevel(n) { level = n; L = LEVELS[n]; SECTORS = L.sectors; }
@@ -353,6 +355,21 @@ function drawBits(g, rows, x, y, px, color, sx = 1) {
 /* =====================================================================
    3. AUDIO SINTETIZADO (Web Audio API, sin archivos)
    ===================================================================== */
+// Música de cada nivel: tempo, acordes [bajo, 4 notas], bajo, bombo, platillos, arpegio y percusión extra
+const MUSIC = {
+  1: { bpm: 116, ch: [[33, 57, 60, 64, 69], [29, 57, 60, 65, 69], [36, 55, 60, 64, 67], [31, 55, 59, 62, 67]], bass: 'std', kick: 'four', hat: 4, bw: 'sawtooth', aw: 'square', arp: [0, 2, 1, 3, 2, 1, 3, 2] },
+  2: { bpm: 124, ch: [[38, 62, 65, 69, 74], [34, 62, 65, 70, 74], [41, 60, 65, 69, 72], [36, 60, 64, 67, 72]], bass: '8th', kick: 'four', hat: 2, bw: 'sawtooth', aw: 'triangle', arp: [0, 1, 2, 3, 2, 1, 0, 2] },
+  3: { bpm: 130, ch: [[40, 64, 67, 71, 76], [45, 64, 69, 73, 76], [38, 62, 66, 69, 74], [43, 62, 67, 71, 74]], bass: '8th', kick: 'sync', hat: 2, bw: 'square', aw: 'sawtooth', arp: [0, 0, 2, 0, 1, 0, 3, 1] },
+  4: { bpm: 104, ch: [[36, 60, 64, 67, 71], [33, 57, 60, 64, 69], [29, 60, 65, 69, 72], [31, 59, 62, 67, 71]], bass: 'sparse', kick: 'half', hat: 8, bw: 'sine', aw: 'triangle', arp: [0, 1, 2, 3, 3, 2, 1, 0] },
+  5: { bpm: 138, ch: [[40, 59, 64, 67, 71], [38, 57, 62, 66, 69], [36, 55, 60, 64, 67], [43, 59, 62, 67, 71]], bass: 'std', kick: 'sync', hat: 2, bw: 'sawtooth', aw: 'square', arp: [0, 2, 3, 2, 0, 2, 3, 1] },
+  6: { bpm: 134, ch: [[38, 62, 65, 69, 74], [36, 60, 64, 67, 72], [34, 62, 65, 70, 74], [33, 61, 64, 69, 73]], bass: '8th', kick: 'four', hat: 4, bw: 'square', aw: 'sawtooth', arp: [3, 2, 1, 0, 3, 2, 1, 0] },
+  7: { bpm: 112, ch: [[31, 58, 62, 65, 70], [36, 60, 63, 67, 72], [34, 58, 62, 65, 70], [38, 57, 62, 65, 69]], bass: 'off', kick: 'half', hat: 4, bw: 'sine', aw: 'triangle', arp: [0, 2, 1, 2, 3, 2, 1, 2], tom: true },
+  8: { bpm: 118, ch: [[35, 59, 62, 66, 71], [33, 57, 61, 64, 69], [38, 62, 66, 69, 74], [40, 64, 67, 71, 76]], bass: 'sparse', kick: 'four', hat: 4, bw: 'sine', aw: 'triangle', arp: [3, 1, 2, 1, 3, 2, 0, 2] },
+  9: { bpm: 96, ch: [[28, 59, 64, 67, 71], [33, 57, 64, 69, 72], [24, 55, 60, 64, 67], [31, 59, 62, 67, 71]], bass: 'sparse', kick: 'half', hat: 8, bw: 'sine', aw: 'sine', arp: [0, 1, 2, 3, 2, 1, 3, 2], gate: 2 },
+  10: { bpm: 122, ch: [[36, 60, 64, 67, 72], [43, 59, 62, 67, 71], [33, 60, 64, 69, 72], [41, 60, 65, 69, 72]], bass: 'off', kick: 'half', hat: 2, bw: 'square', aw: 'square', arp: [0, 3, 2, 3, 1, 3, 2, 3] },
+  11: { bpm: 126, ch: [[29, 56, 60, 65, 68], [34, 58, 62, 65, 70], [32, 56, 60, 63, 68], [36, 55, 60, 63, 67]], bass: '8th', kick: 'four', hat: 2, bw: 'sawtooth', aw: 'sawtooth', arp: [0, 1, 2, 1, 3, 2, 1, 2] },
+  12: { bpm: 120, ch: [[38, 62, 66, 69, 74], [43, 62, 67, 71, 74], [35, 59, 62, 66, 71], [40, 64, 67, 71, 76]], bass: 'std', kick: 'four', hat: 4, bw: 'sawtooth', aw: 'triangle', arp: [0, 2, 1, 3, 2, 3, 1, 2], tom: true }
+};
 const audio = {
   ctx: null, master: null, music: null, engine: null, muted: store.get('nh_mute') === '1',
   timer: 0, next: 0, step: 0, playing: false, bpm: 116,
@@ -387,7 +404,7 @@ const audio = {
   },
   start() {
     if (!this.ctx) return;
-    this.stop(); this.playing = true; this.step = 0; this.next = this.ctx.currentTime + 0.08; this.bpm = 116;
+    this.stop(); this.playing = true; this.step = 0; this.next = this.ctx.currentTime + 0.08; this.mus = MUSIC[level] || MUSIC[1]; this.bpm = this.mus.bpm;
     this.timer = setInterval(() => this.schedule(), 30);
   },
   stop() {
@@ -402,7 +419,7 @@ const audio = {
     e.o1.frequency.setTargetAtTime(32 + v * 0.75, t, 0.08);
     e.o2.frequency.setTargetAtTime(16.2 + v * 0.375, t, 0.08);
     e.f.frequency.setTargetAtTime(160 + v * 5, t, 0.1);
-    this.bpm = turbo ? 132 : 116;
+    this.bpm = (this.mus || MUSIC[1]).bpm + (turbo ? 14 : 0);
     e.lfo.frequency.setTargetAtTime(this.bpm / 15, t, 0.2);   // semicorcheas
   },
   tone(type, f0, f1, t, dur, vol, out, cut) {
@@ -432,15 +449,18 @@ const audio = {
     while (this.next < a.currentTime + 0.14) { this.beat(this.step++, this.next); this.next += 15 / this.bpm; }
   },
   beat(n, t) {
-    const hz = m => 440 * Math.pow(2, (m - 69) / 12), s = n % 16, M = this.music;
-    const ch = [[33, 57, 60, 64, 69], [29, 57, 60, 65, 69], [36, 55, 60, 64, 67], [31, 55, 59, 62, 67]][(n / 16 | 0) % 4];
-    if (s % 4 === 0) this.tone('sine', 150, 42, t, 0.2, 0.75, M);
+    const hz = m => 440 * Math.pow(2, (m - 69) / 12), s = n % 16, M = this.music, u = this.mus || MUSIC[1];
+    const ch = u.ch[(n / 16 | 0) % 4];
+    const kick = u.kick === 'four' ? s % 4 === 0 : u.kick === 'sync' ? [0, 3, 6, 8, 11, 14].includes(s) : s % 8 === 0 || s === 10;
+    if (kick) this.tone('sine', 150, 42, t, 0.2, 0.75, M);
     if (s % 8 === 4) { this.hiss('highpass', 1400, 900, t, 0.16, 0.32, M); this.tone('triangle', 210, 120, t, 0.1, 0.25, M); }
-    if (s % 4 === 2) this.hiss('highpass', 8000, 7000, t, 0.06, 0.16, M);
-    if (s % 4 !== 0) this.tone('sawtooth', hz(ch[0] + (s % 4 === 2 ? 12 : 0)), hz(ch[0] + (s % 4 === 2 ? 12 : 0)), t, 0.15, 0.34, M, 900);
-    if (n >= 32) {
-      const note = ch[1 + [0, 2, 1, 3, 2, 1, 3, 2][s % 8]] + 12;
-      const g = this.tone('square', hz(note), hz(note), t, 0.11, 0.055, M); g.connect(this.echo);
+    if (s % u.hat === u.hat / 2) this.hiss('highpass', 8000, 7000, t, 0.06, 0.16, M);
+    if (u.tom && [3, 7, 10, 14].includes(s)) this.tone('sine', 230, 110, t, 0.14, 0.4, M);
+    const oct = s % 4 === 2 ? 12 : 0, on = u.bass === 'std' ? s % 4 !== 0 : u.bass === '8th' ? s % 2 === 0 : u.bass === 'off' ? s % 4 === 2 : s % 8 === 2 || s % 8 === 6;
+    if (on) this.tone(u.bw, hz(ch[0] + oct), hz(ch[0] + oct), t, 0.15, u.bw === 'sine' ? 0.5 : 0.34, M, 900);
+    if (n >= 32 && s % (u.gate || 1) === 0) {
+      const note = ch[1 + u.arp[s % 8]] + 12;
+      const g = this.tone(u.aw, hz(note), hz(note), t, 0.11, 0.055, M); g.connect(this.echo);
     }
   },
   fx(name) {
@@ -635,7 +655,7 @@ function newGame() {
     spawnAt: 85, safe: 1, nextSafe: 1, breather: false,
     queue: [[0.11, 'x2'], [0.2, 'turbo'], [0.29, 'heart'], [0.33, 'shield'], [0.38, 'x2'], [0.5, 'turbo'], [0.58, 'x2'], [0.64, 'shield'],
       [0.69, 'heart'], [0.8, 'x2'], [0.85, 'turbo'], [0.23, 'ammo'], [0.43, 'ammo'], [0.63, 'ammo'], [0.83, 'ammo']].sort((a, b) => a[0] - b[0]),
-    obs: [], boss: null, bossDone: false, bossWon: false, turbo: 0, turboMax: 4, magnet: 0, cash: 0, ammo: 1, ammoMax: 3, shots: [], lastShot: -9,
+    obs: [], rocks: [], rockT: 2, boss: null, bossDone: false, bossWon: false, turbo: 0, turboMax: 4, magnet: 0, cash: 0, ammo: 1, ammoMax: 3, shots: [], lastShot: -9,
     thiefQ: Array.from({ length: clamp(1 + Math.floor(level / 3), 1, 4) }, (_, i, n = clamp(1 + Math.floor(level / 3), 1, 4)) => 0.18 + (i + 0.2 + Math.random() * 0.6) * (0.7 / n)),
     carLvl: 1, lvlT: 0, sector: 0, row: 0, cued: false, pedQ: L.pedQ.slice(), pedMark: null, ped: null,
     shake: 0, flash: 0, flashColor: '#fff', stateT: 0, curve: 0, carSpark: 0
@@ -883,13 +903,23 @@ function update(dt) {
   }
   if (live && !G.boss && !G.bossDone && p >= 0.84) startBoss();
   if (G.boss && live) updateBoss(dt, p);
+  if (live && (BARRIOS[level] || []).some(r => inSpan(p, r)) && (G.rockT -= dt) <= 0) {   // un vecino se prepara a lanzar
+    G.rockT = Math.max(1.2, rnd(1.8, 3) - level * 0.05); G.rocks.push({ d: SPAWN - 5, side: pick([-1, 1]), thrown: false, t: 0, lt: 0, seed: Math.random() * 99 });
+  }
+  const FLY = 0.9;
+  for (const r of G.rocks) {
+    r.d -= v * dt;
+    if (!r.thrown && r.d <= 12 + v * FLY) { r.thrown = true; r.lt = clamp(Math.round(G.lp + pick([-1, 0, 0, 0, 1])), 0, Math.max(0, Math.floor(lanesAt(G.dist + 30) + 0.15) - 1)); audio.fx('near'); }
+    if (r.thrown && (r.t += dt) >= FLY) { r.done = true; G.obs.push({ type: 'rock', lp: r.lt, d: r.d }); }
+  }
+  G.rocks = G.rocks.filter(r => !r.done && r.d > -14);
   for (const s of G.shots) s.d += 400 * dt;
   G.shots = G.shots.filter(s => s.d < s.to + 8);
   // Coches: algunos sedanes avisan con intermitente y luego cambian de carril
   for (const c of G.cars) {
     const was = c.d; c.d -= closing * dt * c.fast;
     if (c.thief && c.d > 44 && c.from !== G.lane) { c.to = G.lane; }
-    c.blink = c.from !== c.to && c.d < 76 && c.move < 1;
+    c.blink = false;                                  // sin intermitentes: nadie avisa a dónde va cada carro
     if (c.from !== c.to && c.d < 43) { c.move = Math.min(1, c.move + dt / 0.45); c.lp = lerp(c.from, c.to, smooth(c.move)); }
     if (!live || c.dead) continue;
     const dx = Math.abs(laneX(c.lp, G.dist + c.d) - px);
@@ -922,7 +952,7 @@ function update(dt) {
     if (live && !o.dead && Math.abs(o.d) < 1.6 && Math.abs(laneX(o.lp, G.dist + o.d) - px) < 1.3) {
       o.dead = true; const ox = laneX(o.lp, G.dist + o.d);
       if (G.turbo > 0 || G.inv > 0) { addScore(100, 'BOOM', C.orange); burst(ox, 0.6, ZP + o.d, 12, ['#ff7a1f', '#fff'], 6, 0.2, 0.5); }
-      else { G.slow = (o.type === 'hole' ? 0.35 : 0.6) + 0.08 * up.frenos; G.shake = 0.5; audio.fx('skid'); vibrate(40); G.floats.push({ txt: o.type === 'hole' ? '¡BACHE!' : '¡CONO!', x: ox, t: 0, color: '#ffc400' }); burst(ox, 0.4, ZP + o.d, 10, o.type === 'hole' ? ['#555', '#222'] : ['#ff7a1f', '#fff'], 6, 0.2, 0.5); }
+      else { G.slow = (o.type === 'hole' ? 0.35 : o.type === 'rock' ? 0.45 : 0.6) + 0.08 * up.frenos; G.shake = 0.5; audio.fx('skid'); vibrate(40); G.floats.push({ txt: o.type === 'hole' ? '¡BACHE!' : o.type === 'rock' ? '¡PIEDRA!' : '¡CONO!', x: ox, t: 0, color: '#ffc400' }); burst(ox, 0.4, ZP + o.d, 10, o.type === 'hole' ? ['#555', '#222'] : o.type === 'rock' ? ['#9a948a', '#5c574f'] : ['#ff7a1f', '#fff'], 6, 0.2, 0.5); }
     }
   }
   G.obs = G.obs.filter(o => !o.dead && o.d > -12);
@@ -1597,21 +1627,36 @@ function drawItem(it) {
 }
 function drawBoss() {
   const b = G.boss; if (!b) return;
-  drawCar({ type: 'camion', skin: level % 3, d: b.d, lp: b.lp, from: b.from, to: b.to, move: b.move, blink: b.from !== b.to, row: 0 });
+  drawCar({ type: 'camion', skin: level % 3, d: b.d, lp: b.lp, from: b.from, to: b.to, move: b.move, blink: false, row: 0 });
   const z = ZP + b.d, x = laneX(b.lp, G.dist + b.d), k = f / z;
   glow(sx(x, z), sy(3.2, z), k * (b.hit > 0 ? 3 : 1.8), b.hit > 0 ? '#ffffff' : '#ff2b3d', 0.6);
   pxText(ctx, 'JEFE', sx(x, z), sy(4.2, z), Math.max(2, 0.12 * k), '#ff5a5a', 0.5, '#07040f');
 }
-function drawThief(c) {                                // marca roja sobre el ladrón
+function drawThief(c) {                                // el ladrón: aviso rojo parpadeante bien grande
   const z = ZP + c.d; if (z < NEAR + 3) return;
-  const x = laneX(c.lp, G.dist + c.d), k = f / z;
-  glow(sx(x, z), sy(2.4, z), k * 1.4, '#ff2b3d', 0.5 + 0.3 * Math.sin(G.time * 14));
-  pxText(ctx, 'LADRON', sx(x, z), sy(3.1, z), Math.max(1.5, 0.085 * k), '#ff5a5a', 0.5, '#07040f');
+  const x = laneX(c.lp, G.dist + c.d), k = f / z, pulse = 0.5 + 0.5 * Math.sin(G.time * 14), X = sx(x, z);
+  glow(X, sy(1.2, z), k * 2.6, '#ff2b3d', 0.55 + 0.35 * pulse); glow(X, sy(1.2, z), k * 1.2, '#ffffff', 0.35 * pulse);
+  const Y = sy(4.4, z), r = Math.max(7, 0.9 * k);
+  ctx.fillStyle = pulse > 0.5 ? '#ff2b3d' : '#ffd21f'; ctx.beginPath(); ctx.moveTo(X, Y + r); ctx.lineTo(X - r, Y - r * 0.6); ctx.lineTo(X + r, Y - r * 0.6); ctx.closePath(); ctx.fill();
+  const px = Math.max(2, 0.12 * k); pxText(ctx, 'LADRON', X, Y - r * 0.6 - 6 * px, px, '#ffffff', 0.5, '#b0001a');
+}
+function drawRock(r) {                                // vecino del barrio y la piedra en el aire, con su sombra en la vía
+  const z = ZP + r.d; if (z < NEAR + 1) return;
+  const e = halfAt(G.dist + r.d), xs = r.side * (e + 3.6), k = f / z;
+  ctx.globalAlpha = clamp((SPAWN + 5 - r.d) / 20, 0, 1);
+  person(xs, z, 0, r.seed, r.thrown && r.t < 0.35 ? 1 : 0);
+  if (r.thrown) {
+    const u = clamp(r.t / 0.9, 0, 1), xt = laneX(r.lt, G.dist + r.d), x = lerp(xs, xt, u), y = lerp(2.2, 0.3, u) + Math.sin(u * Math.PI) * 2.2;
+    ground(xt - 1.1, xt + 1.1, z - 1, z + 1, 'rgba(255,40,40,' + (0.25 + 0.2 * Math.sin(G.time * 20)) + ')');
+    ctx.fillStyle = '#8a847a'; ctx.beginPath(); ctx.arc(sx(x, z), sy(y, z), Math.max(3, 0.42 * k), 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 function drawObs(o) {
   const z = ZP + o.d; if (z < NEAR + 1) return;
   const x = laneX(o.lp, G.dist + o.d); ctx.globalAlpha = clamp((SPAWN + 60 - o.d) / 30, 0, 1);
-  if (o.type === 'hole') { ground(x - 1.1, x + 1.1, z - 0.9, z + 0.9, '#8a8a8e'); ground(x - 0.85, x + 0.85, z - 0.7, z + 0.7, '#0c0c10'); }
+  if (o.type === 'rock') { box(x - 0.55, x + 0.55, 0, 0.75, z - 0.5, z + 0.5, '#a9a398', '#8a847a', '#5c574f'); box(x - 0.2, x + 0.5, 0.75, 1.1, z - 0.2, z + 0.3, '#b9b3a8', '#9a948a', '#6c675e'); }
+  else if (o.type === 'hole') { ground(x - 1.1, x + 1.1, z - 0.9, z + 0.9, '#8a8a8e'); ground(x - 0.85, x + 0.85, z - 0.7, z + 0.7, '#0c0c10'); }
   else {
     box(x - 0.5, x + 0.5, 0, 0.18, z - 0.5, z + 0.5, '#2a2a2e', '#2a2a2e', '#1a1a1d'); box(x - 0.32, x + 0.32, 0.18, 1.05, z - 0.32, z + 0.32, '#ff9a3a', '#ff6a1a', '#c24a0c');
     box(x - 0.34, x + 0.34, 0.5, 0.7, z - 0.34, z + 0.34, '#ffffff', '#ffffff', '#dddddd');
@@ -1625,7 +1670,7 @@ function drawPlayer() {                                // el Dardo 72
   const yaw = clamp(lv * 0.028, -0.5, 0.5), roll = clamp(-lv * 0.006, -0.12, 0.12), zr = z - 2.62;
   if (lvl > 3) glow(sx(x, z), sy(0, z), k * 2.8, C.cyan, 0.5);
   if (G.shield) glow(sx(x, z), sy(0.9, z), k * 3.2, C.yellow, 0.35 + 0.1 * Math.sin(G.time * 8));
-  if (G.time - G.lastShot < 0.09) glow(sx(x, z + 2.6), sy(1, z + 2.6), k * 1.2, '#ffe27a', 0.9);
+  if (G.time - G.lastShot < 0.12) { glow(sx(x, z + 2.6), sy(1, z + 2.6), k * 2, '#ffe27a', 1); glow(sx(x, z + 2.6), sy(1, z + 2.6), k * 0.8, '#ffffff', 1); }
   if (G.turbo > 0) glow(sx(x, z - 2.6), sy(0.6, z - 2.6), k * 2.6, C.orange, 0.8);
   ground(x - 1.65, x + 0.95, z - 2.55, z + 2.4, 'rgba(10,10,20,.45)');
   drawModel(SPECS.dart[lvl - 1], x, z, yaw, roll, Math.abs(Math.sin(G.time * 31)) * 0.02);
@@ -1710,6 +1755,7 @@ function drawDynamics() {
   for (const c of G.cars) L.push([c.d, drawCar, c]);
   for (const i of G.items) L.push([i.d, drawItem, i]);
   if (G.boss) L.push([G.boss.d, drawBoss]);
+  for (const r of G.rocks) L.push([r.d, drawRock, r]);
   for (const o of G.cars) if (o.thief) L.push([o.d - 0.01, drawThief, o]);
   for (const o of G.obs) L.push([o.d, drawObs, o]);
   L.push([G.pd, drawPlayer]);
@@ -1717,11 +1763,12 @@ function drawDynamics() {
   const fz = LEN + 2 - G.dist; if (fz < SPAWN && fz + ZP > NEAR) L.push([fz, () => drawGantry(fz + ZP)]);
   L.sort((a, b) => b[0] - a[0]);
   for (const [, fn, o] of L) fn(o);
-  ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 3;
+  ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 5; ctx.shadowColor = '#ffb020'; ctx.shadowBlur = 12;
   for (const s of G.shots) {                           // trazadora de la bala
     const z0 = ZP + 2.5 + Math.max(0, s.d - 14), z1 = ZP + 2.5 + Math.min(s.d, s.to);
     ctx.beginPath(); ctx.moveTo(sx(s.x, z0), sy(0.8, z0)); ctx.lineTo(sx(s.x, z1), sy(0.8, z1)); ctx.stroke();
   }
+  ctx.shadowBlur = 0;
   for (const a of G.parts) {
     const k = f / a.z, s = Math.max(1.5, a.s * k), u = 1 - a.t / a.life;
     ctx.globalAlpha = Math.min(1, u * 1.6); ctx.fillStyle = a.c;
@@ -2023,7 +2070,10 @@ canvas.addEventListener('pointerup', e => {
 });
 canvas.addEventListener('pointercancel', e => touches.delete(e.pointerId));
 
-$('fire').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fire(); });
+let fireTimer = 0;                                      // mantener pulsado = ráfaga (la munición manda)
+const stopFire = () => { clearInterval(fireTimer); fireTimer = 0; };
+$('fire').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fire(); stopFire(); fireTimer = setInterval(fire, 380); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('fire').addEventListener(ev, stopFire);
 window.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
