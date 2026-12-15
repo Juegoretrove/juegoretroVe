@@ -249,6 +249,8 @@ const CARS = [['Dardo 72', 'Tu carro de siempre', 0, {}], ['Dardo Ranchero', 'Su
 const jget = (k, d) => { try { const v = JSON.parse(store.get(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } };
 const cash = () => +store.get('ch_cash') || 0, addCash = n => store.set('ch_cash', Math.max(0, cash() + Math.floor(n)));
 const garage = () => { const p = jget('ch_parts', {}), c = CARS[jget('ch_car', 0)] || CARS[0], u = {}; for (const k in PARTS) u[k] = Math.min(PARTS[k][2].length, (p[k] || 0) + (c[3][k] || 0)); return u; };
+const BOSSES = ['EL TIGRE DE PETARE', 'EL FRESERO LOCO', 'LA GANDOLERA', 'EL PIRATA DEL LAGO', 'EL CEPILLAO', 'EL CONTRABANDISTA',
+  'EL TAMBORERO', 'EL PAPERO', 'EL CONDOR NEGRO', 'EL PIRATA DE LA PERLA', 'EL CAÑONERO', 'EL REY DE LA SABANA'];
 let freeMode = false;                 // Modo Libre: vidas sin límite (se gana en el nivel 12)
 let level = 1, L = LEVELS[1], SECTORS = L.sectors;
 function setLevel(n) { level = n; L = LEVELS[n]; SECTORS = L.sectors; }
@@ -633,7 +635,7 @@ function newGame() {
     spawnAt: 85, safe: 1, nextSafe: 1, breather: false,
     queue: [[0.11, 'x2'], [0.2, 'turbo'], [0.29, 'heart'], [0.33, 'shield'], [0.38, 'x2'], [0.5, 'turbo'], [0.58, 'x2'], [0.64, 'shield'],
       [0.69, 'heart'], [0.8, 'x2'], [0.85, 'turbo'], [0.23, 'ammo'], [0.43, 'ammo'], [0.63, 'ammo'], [0.83, 'ammo']].sort((a, b) => a[0] - b[0]),
-    obs: [], turbo: 0, turboMax: 4, magnet: 0, cash: 0, ammo: 1, ammoMax: 3, shots: [], lastShot: -9,
+    obs: [], boss: null, bossDone: false, bossWon: false, turbo: 0, turboMax: 4, magnet: 0, cash: 0, ammo: 1, ammoMax: 3, shots: [], lastShot: -9,
     thiefQ: Array.from({ length: clamp(1 + Math.floor(level / 3), 1, 4) }, (_, i, n = clamp(1 + Math.floor(level / 3), 1, 4)) => 0.18 + (i + 0.2 + Math.random() * 0.6) * (0.7 / n)),
     carLvl: 1, lvlT: 0, sector: 0, row: 0, cued: false, pedQ: L.pedQ.slice(), pedMark: null, ped: null,
     shake: 0, flash: 0, flashColor: '#fff', stateT: 0, curve: 0, carSpark: 0
@@ -759,6 +761,27 @@ function upgradeCar() {
   G.carLvl = lvl; G.lvlT = 1; banner('DARDO NIVEL ' + lvl, UPGRADES[lvl], '#5fe3ff', 1.9); audio.fx('x2'); vibrate([30, 30, 60]);
   burst(playerX(), 0.8, ZP, 30, ['#19e8ff', '#ffd21f', '#fff'], 8, 0.2, 0.8);
 }
+function startBoss() {                                 // el jefe huye en un camión: hay que frenarlo a tiros antes de la meta
+  const n = Math.max(1, Math.floor(lanesAt(G.dist + 60) + 0.15)), l0 = Math.floor(rnd(0, n)), hp = 2 + Math.ceil(level / 3);
+  G.boss = { d: 48, lp: l0, from: l0, to: l0, move: 1, hp, hpMax: hp, t: 0, swap: 1.4, thr: 2.2, hit: 0 };
+  G.ammo = Math.max(G.ammo, Math.min(G.ammoMax, 3)); audio.fx('alert'); banner(BOSSES[level - 1], '¡DETÉN AL JEFE! DISPÁRALE', C.red, 2.8);
+}
+function updateBoss(dt, p) {
+  const b = G.boss; b.t += dt; b.hit = Math.max(0, b.hit - dt); b.d = 48 + Math.sin(b.t * 0.9) * 7;
+  const n = Math.max(1, Math.floor(lanesAt(G.dist + 60) + 0.15));
+  if (b.from === b.to && (b.swap -= dt) <= 0) { b.to = Math.floor(rnd(0, n)); b.move = 0; b.swap = Math.max(1, rnd(1.6, 2.6) - level * 0.05); }
+  if (b.from !== b.to) { b.move = Math.min(1, b.move + dt / 0.6); b.lp = lerp(b.from, b.to, smooth(b.move)); if (b.move >= 1) b.from = b.to; }
+  if ((b.thr -= dt) <= 0) { b.thr = Math.max(1.1, 2.4 - level * 0.08); G.obs.push({ type: Math.random() < 0.7 ? 'cone' : 'hole', lp: Math.min(n - 1, Math.round(b.lp)), d: b.d - 4 }); }
+  if (p >= 0.985) { G.boss = null; G.bossDone = true; banner('¡SE ESCAPÓ!', BOSSES[level - 1], C.orange, 2); }
+}
+function hitBoss() {
+  const b = G.boss, x = laneX(b.lp, G.dist + b.d), z = ZP + b.d; b.hp--; b.hit = 0.25;
+  burst(x, 1.4, z, 14, ['#ffffff', '#ffd21f', '#ff7a1f'], 7, 0.2, 0.6); audio.fx('skid');
+  if (b.hp <= 0) {
+    G.boss = null; G.bossDone = G.bossWon = true; G.cash += 200 + 50 * level; addScore(5000, '¡JEFE DERROTADO!', C.green);
+    burst(x, 1.4, z, 50, ['#ffffff', '#ffd21f', '#ff7a1f', '#ff2b3d'], 12, 0.3, 1.1); audio.fx('life'); banner('¡JEFE DERROTADO!', BOSSES[level - 1], C.green, 2.4);
+  } else if (Math.random() < 0.6) G.items.push({ type: 'ammo', d: b.d, lp: Math.min(Math.max(0, Math.round(b.lp)), Math.floor(lanesAt(G.dist + 60) + 0.15) - 1) });
+}
 function fire() {
   if (state !== 'play' || G.time - G.lastShot < 0.35) return;
   G.lastShot = G.time;
@@ -766,10 +789,13 @@ function fire() {
   G.ammo--; audio.fx('shot'); vibrate(15);
   let hit = null;                                      // la bala se frena en el primer vehículo de tu carril
   for (const c of G.cars) if (!c.dead && c.d > 2 && Math.abs(c.lp - G.lp) < 0.65 && (!hit || c.d < hit.d)) hit = c;
+  const bs = G.boss;
+  if (bs && Math.abs(bs.lp - G.lp) < 0.8 && (!hit || bs.d < hit.d)) hit = { boss: true, d: bs.d, lp: bs.lp };
   G.shots.push({ x: playerX(), d: 0, to: hit ? hit.d : 90 });
   if (hit) {
     const hx = laneX(hit.lp, G.dist + hit.d), hz = ZP + hit.d;
-    if (hit.thief) { hit.dead = true; G.cash += 150; addScore(500, '¡LADRÓN ATRAPADO!', C.green); burst(hx, 1, hz, 26, ['#ffffff', '#ffd21f', '#ff7a1f'], 8, 0.24, 0.8); audio.fx('life'); }
+    if (hit.boss) hitBoss();
+    else if (hit.thief) { hit.dead = true; G.cash += 150; addScore(500, '¡LADRÓN ATRAPADO!', C.green); burst(hx, 1, hz, 26, ['#ffffff', '#ffd21f', '#ff7a1f'], 8, 0.24, 0.8); audio.fx('life'); }
     else burst(hx, 1, hz, 8, ['#cccccc', '#ffe27a'], 5, 0.16, 0.4);
   }
 }
@@ -855,6 +881,8 @@ function update(dt) {
     G.cars.push({ type: 'moto', row: 0, fast: 1.35, skin: 1, d: 130, lp: l0, from: l0, to: G.lane, move: 0, moving: false, passed: false, thief: true });
     audio.fx('alert'); banner('¡LADRÓN!', 'DISPÁRALE O ESQUÍVALO', C.red, 2.2);
   }
+  if (live && !G.boss && !G.bossDone && p >= 0.84) startBoss();
+  if (G.boss && live) updateBoss(dt, p);
   for (const s of G.shots) s.d += 400 * dt;
   G.shots = G.shots.filter(s => s.d < s.to + 8);
   // Coches: algunos sedanes avisan con intermitente y luego cambian de carril
@@ -1567,6 +1595,13 @@ function drawItem(it) {
   }
   ctx.globalAlpha = 1;
 }
+function drawBoss() {
+  const b = G.boss; if (!b) return;
+  drawCar({ type: 'camion', skin: level % 3, d: b.d, lp: b.lp, from: b.from, to: b.to, move: b.move, blink: b.from !== b.to, row: 0 });
+  const z = ZP + b.d, x = laneX(b.lp, G.dist + b.d), k = f / z;
+  glow(sx(x, z), sy(3.2, z), k * (b.hit > 0 ? 3 : 1.8), b.hit > 0 ? '#ffffff' : '#ff2b3d', 0.6);
+  pxText(ctx, 'JEFE', sx(x, z), sy(4.2, z), Math.max(2, 0.12 * k), '#ff5a5a', 0.5, '#07040f');
+}
 function drawThief(c) {                                // marca roja sobre el ladrón
   const z = ZP + c.d; if (z < NEAR + 3) return;
   const x = laneX(c.lp, G.dist + c.d), k = f / z;
@@ -1674,6 +1709,7 @@ function drawDynamics() {
   const L = [];
   for (const c of G.cars) L.push([c.d, drawCar, c]);
   for (const i of G.items) L.push([i.d, drawItem, i]);
+  if (G.boss) L.push([G.boss.d, drawBoss]);
   for (const o of G.cars) if (o.thief) L.push([o.d - 0.01, drawThief, o]);
   for (const o of G.obs) L.push([o.d, drawObs, o]);
   L.push([G.pd, drawPlayer]);
@@ -1731,6 +1767,11 @@ function drawHud() {
     const yy = by + 52 + row++ * 30; ctx.fillStyle = 'rgba(12,30,48,.8)'; ctx.fillRect(VW / 2 - 98, yy - 4, 194, 28); pxText(ctx, txt, VW / 2 - 88, yy, txt.length > 2 ? 2 : 3, col);
     ctx.fillStyle = dim; ctx.fillRect(VW / 2 - 20, yy + 5, 110, 10);
     ctx.fillStyle = val < 1.5 && Math.sin(G.time * 24) > 0 ? '#fff' : col; ctx.fillRect(VW / 2 - 20, yy + 5, 110 * val / max, 10);
+  }
+  if (G.boss) {                                       // vida del jefe
+    const yy = by + 52 + row * 30, w = 150, q = G.boss.hp / G.boss.hpMax; ctx.fillStyle = 'rgba(12,30,48,.8)'; ctx.fillRect(VW / 2 - 98, yy - 4, 194, 34);
+    pxText(ctx, BOSSES[level - 1], VW / 2, yy, 2, '#ff8a8a', 0.5); ctx.fillStyle = '#4a1018'; ctx.fillRect(VW / 2 - w / 2, yy + 14, w, 10);
+    ctx.fillStyle = '#ff2b3d'; ctx.fillRect(VW / 2 - w / 2, yy + 14, w * q, 10);
   }
   // Mini-mapa vertical de la ruta
   const mx = VW - 18, y0 = VH * 0.63, y1 = VH * 0.43, Y = q => lerp(y0, y1, q), here = getSector(p);
@@ -1938,7 +1979,7 @@ function showComplete() {
     [ITEMS[level][1], `${G.coins} / ${G.coinsTotal}`], ['Pases al límite', G.near], ['Choques', G.crashes], ['Nivel del Dardo', G.carLvl + ' / 4'],
     ['Bonus por vidas', '+' + fmt(G.lifeBonus)], ['Tiempo', `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`],
     ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]) +
-    `<div class="won">${G.newReward ? 'PREMIO DESBLOQUEADO' : 'TU PREMIO'}<br>${REWARDS[level][0]} <b>${REWARDS[level][1]}</b><br>REGALO ESPECIAL: +$${fmt(earned)} para la tienda</div>`,LEVELS[next] ? 'SIGUIENTE NIVEL' : 'MENÚ', () => showMenu(LEVELS[next] ? next : level));
+    `<div class="won">${G.newReward ? 'PREMIO DESBLOQUEADO' : 'TU PREMIO'}<br>${REWARDS[level][0]} <b>${REWARDS[level][1]}</b><br>REGALO ESPECIAL: +$${fmt(earned)} para la tienda<br>JEFE: ${G.bossWon ? 'ATRAPADO' : 'se escapó'}</div>`,LEVELS[next] ? 'SIGUIENTE NIVEL' : 'MENÚ', () => showMenu(LEVELS[next] ? next : level));
 }
 function showOver() {
   state = 'over'; $('live').textContent = 'Game over'; const earned = Math.floor(G.cash / 2); addCash(earned);
