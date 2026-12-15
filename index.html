@@ -37,6 +37,29 @@
   .shop li { display:flex; justify-content:space-between; align-items:center; gap:.6em; padding:.35em 0; border-bottom:1px solid #2c4459; }
   .shop small { color:#9fb4c6; } .buy, .shopb { font:inherit; padding:.35em .8em; cursor:pointer; border:0; background:var(--yellow); color:#1a1000; font-weight:700; white-space:nowrap; }
   .buy:disabled { background:#4a5a68; color:#9fb4c6; } .shopb { margin:.5em .3em 0; background:#ff8a1f; }
+  #screen.garage { justify-content:flex-start; gap:.4em; padding:calc(.9em + env(safe-area-inset-top, 0px)) .9em .9em; pointer-events:none;
+    background:linear-gradient(rgba(5,8,14,0) 0 34%, rgba(5,8,14,.72) 52%, rgba(5,8,14,.95)); }
+  #screen.garage > * { pointer-events:auto; }
+  #screen.garage #info { margin-top:auto; width:100%; max-width:27em; font-size:.92em; line-height:1.35; text-align:left; }
+  .gwrap { border:1px solid rgba(127,233,255,.35); background:rgba(8,14,26,.84); border-radius:.9em; overflow:hidden; box-shadow:0 0 1.4em rgba(25,232,255,.15); }
+  .ghead { display:flex; justify-content:space-between; align-items:center; padding:.6em .9em; background:linear-gradient(90deg, rgba(25,232,255,.2), transparent); letter-spacing:.12em; text-transform:uppercase; font-size:.8em; color:#9fdcff; }
+  .gmoney { color:var(--yellow); font-size:1.15em; }
+  .gtabs { display:flex; border-bottom:1px solid #1d2c40; }
+  .gt { flex:1; font:inherit; font-size:.72em; letter-spacing:.14em; padding:.85em 0; background:none; border:0; color:#7b93aa; border-bottom:.2em solid transparent; cursor:pointer; }
+  .gt.on { color:#fff; border-bottom-color:var(--cyan); background:rgba(25,232,255,.08); }
+  .gbody { padding:.4em .7em .6em; max-height:25vh; overflow:auto; touch-action:pan-y; }
+  .gp { list-style:none; display:flex; justify-content:space-between; align-items:center; gap:.6em; padding:.5em .6em; margin:.35em 0; border:1px solid #1d2c40; border-radius:.6em; cursor:pointer; }
+  .gp.sel { border-color:var(--cyan); background:rgba(25,232,255,.1); } .gp b { color:#fff; } .gp small { color:#8aa3b8; }
+  .pips { margin-left:.5em; letter-spacing:.1em; color:#3a4a5c; } .pips .p { color:var(--yellow); } .pips .b { color:var(--cyan); }
+  .swatches { display:flex; flex-wrap:wrap; gap:.7em .8em; justify-content:center; padding:.5em 0 1.6em; }
+  .sw { width:3em; height:3em; border-radius:50%; border:.18em solid #26384c; cursor:pointer; position:relative; }
+  .sw.on { border-color:#fff; box-shadow:0 0 .9em rgba(255,255,255,.55); }
+  .sw i { position:absolute; left:50%; bottom:-1.5em; transform:translateX(-50%); font-style:normal; font-size:.62em; color:#9fb4c6; white-space:nowrap; }
+  .set { display:flex; justify-content:space-between; align-items:center; padding:.55em .3em; border-bottom:1px solid #1d2c40; }
+  .gbtn, .danger { font:inherit; padding:.5em 1em; cursor:pointer; border:0; background:#1d2c40; color:#cfe8ff; font-weight:700; letter-spacing:.06em; }
+  .danger { background:#c2182b; color:#fff; margin:.5em .2em 0; }
+  .warn { background:rgba(194,24,43,.15); border:1px solid #c2182b; padding:.6em; margin:.4em 0; color:#ffb3bb; }
+  .gstat { text-align:center; padding:.3em 0 .1em; }
   #mute svg { width:62%; height:62%; shape-rendering:crispEdges; fill:currentColor; }
   #mute[aria-pressed="true"] { border-color:#75698f; color:#a79bc4; }
   #mute .off, #mute[aria-pressed="true"] .on { display:none; }
@@ -547,17 +570,17 @@ const P = (b, t, c, dec = [], x = 0) => ({ b, t, c, dec, x });
 const D = (face, u0, v0, u1, v1, c, min = 0) => ({ face, u0, v0, u1, v1, c, min });
 const tyre = (x, z, r = 0.36) => P([0.14, 0, z - r, z + r], [0.14, r * 2, z - r * 0.7, z + r * 0.7], '#17171b', [], x);
 const wheels = (z0, z1, r, hub) => [{ face: 'w', z: z0, r, c: hub }, { face: 'w', z: z1, r, c: hub }];
-function compile(parts) {
+function compile(parts, full) {                      // full: añade la cara frontal para ver el carro desde cualquier ángulo
   const ops = [];
   for (const { b, t, c, dec, x } of parts) {
     const V = (s, top, front) => { const q = top ? t : b; return [x + s * q[0], q[1], q[front ? 3 : 2]]; };
     const faces = {                                   // esquinas: (u0,v0) (u1,v0) (u1,v1) (u0,v1)
       l: [V(-1, 0, 0), V(-1, 0, 1), V(-1, 1, 1), V(-1, 1, 0)], R: [V(1, 0, 0), V(1, 0, 1), V(1, 1, 1), V(1, 1, 0)],
-      r: [V(-1, 0, 0), V(1, 0, 0), V(1, 1, 0), V(-1, 1, 0)], t: [V(-1, 1, 0), V(1, 1, 0), V(1, 1, 1), V(-1, 1, 1)] };
-    for (const [k, m] of [['l', 0.62], ['R', 0.9], ['r', 0.8], ['t', 1.08]]) {
+      r: [V(-1, 0, 0), V(1, 0, 0), V(1, 1, 0), V(-1, 1, 0)], t: [V(-1, 1, 0), V(1, 1, 0), V(1, 1, 1), V(-1, 1, 1)], f: [V(-1, 0, 1), V(1, 0, 1), V(1, 1, 1), V(-1, 1, 1)] };
+    for (const [k, m] of [['l', 0.62], ['R', 0.9], ['r', 0.8], ['t', 1.08], ...(full ? [['f', 0.85]] : [])]) {
       const F = faces[k], side = k === 'l' || k === 'R';
       const at = (u, v) => [0, 1, 2].map(i => lerp(lerp(F[0][i], F[1][i], u), lerp(F[3][i], F[2][i], u), v));
-      ops.push({ p: F.flat(), c: shade(c, m), face: k === 'l' ? -1 : 1, min: 0 });
+      ops.push({ p: F.flat(), c: shade(c, m), face: k === 'l' || k === 'f' ? -1 : 1, min: 0 });
       for (const d of dec) {
         if (d.face === 'w' || d.face === 's' ? !side : d.face !== k) continue;
         if (d.txt) { ops.push({ txt: d.txt, at: at(d.u, d.v), size: d.size, c: d.c, min: 14 }); continue; }
@@ -596,13 +619,14 @@ function moto(shirt) {                                 // motorizado con caja de
     P([0.36, 0.88, -0.95, -0.28], [0.36, 1.46, -0.95, -0.28], '#b98450', [D('r', 0.44, 0, 0.56, 1, '#e0bd86'), D('t', 0.44, 0, 0.56, 1, '#e0bd86'), D('r', 0.12, 0.18, 0.36, 0.45, '#7a5330', 12)])]);
 }
 // el Dardo 72: cada nivel añade sus mejoras a la malla
-function dart(lvl, Y = '#1f6fe0') {
+function dart(lvl, Y = '#1f6fe0', full = false) {
   const K = '#15161a', C1 = '#19d8ff';
+  const FRONT = full ? [D('f', 0.04, 0.45, 0.24, 0.85, '#fff6c4'), D('f', 0.76, 0.45, 0.96, 0.85, '#fff6c4'), D('f', 0.3, 0.35, 0.7, 0.8, K), D('f', 0.02, 0.04, 0.98, 0.22, CHROME)] : [];
   const stripes = f => lvl < 2 ? [] : [D(f, 0.3, 0, 0.43, 1, K), D(f, 0.57, 0, 0.7, 1, K), D(f, 0.435, 0, 0.46, 1, C1), D(f, 0.54, 0, 0.565, 1, C1)];
   const lamps = [[0.05, 0.19], [0.21, 0.35], [0.65, 0.79], [0.81, 0.95]].map(([a, b]) => D('r', a, 0.24, b, 0.78, RED));
   const pipe = x => P([0.07, 0.2, -2.62, -2.2], [0.07, 0.33, -2.62, -2.2], '#8d949a', [D('r', 0.2, 0.2, 0.8, 0.8, '#0c0c0e')], x);
   const parts = [tyre(-0.8, -1.45, 0.39), tyre(0.8, -1.45, 0.39), pipe(-0.55), pipe(0.55),
-    P([1.0, 0.28, -2.35, 2.35], [1.05, 0.7, -2.4, 2.4], Y, [D('s', 0, 0.1, 1, 0.22, CHROME), ...(lvl > 1 ? [D('s', 0.02, 0.62, 0.98, 0.82, K), D('s', 0.02, 0.5, 0.98, 0.58, C1)] : []), ...wheels(-1.45, 1.45, 0.39, lvl > 2 ? C1 : CHROME)]),
+    P([1.0, 0.28, -2.35, 2.35], [1.05, 0.7, -2.4, 2.4], Y, [...FRONT, D('s', 0, 0.1, 1, 0.22, CHROME), ...(lvl > 1 ? [D('s', 0.02, 0.62, 0.98, 0.82, K), D('s', 0.02, 0.5, 0.98, 0.58, C1)] : []), ...wheels(-1.45, 1.45, 0.39, lvl > 2 ? C1 : CHROME)]),
     P([1.05, 0.7, -2.4, 2.4], [0.95, 1.02, -2.28, 2.25], Y, [D('r', 0.02, 0.08, 0.98, 0.92, CHROME), D('r', 0.035, 0.15, 0.965, 0.86, '#24252a'), ...lamps, D('r', 0.37, 0.4, 0.63, 0.62, '#aab1b6', 10),
       ...stripes('t'), D('t', 0.02, 0.205, 0.98, 0.212, '#0f3c80', 14), ...(lvl === 1 ? [D('t', 0.78, 0.03, 0.93, 0.07, '#b3702c', 14), D('t', 0.08, 0.1, 0.16, 0.13, '#b3702c', 14)] : [])]),
     P([1.02, 0.4, -2.52, -2.36], [1.02, 0.58, -2.52, -2.36], CHROME, [D('r', 0, 0, 1, 0.3, '#7f878d')]),
@@ -611,7 +635,7 @@ function dart(lvl, Y = '#1f6fe0') {
   parts.push(P([0.86, 1.02, -1.3, 1.0], [0.64, 1.47, -0.62, 0.3], Y, [D('r', 0.08, 0.1, 0.92, 0.88, GLASS), D('r', 0.14, 0.45, 0.42, 0.8, '#50687a', 14), D('s', 0.3, 0.12, 0.92, 0.85, GLASS), ...stripes('t')]));
   if (lvl > 2) parts.push(P([0.05, 1.0, -2.2, -1.95], [0.05, 1.3, -2.25, -2.0], K, [], -0.75), P([0.05, 1.0, -2.2, -1.95], [0.05, 1.3, -2.25, -2.0], K, [], 0.75),
     P([1.08, 1.3, -2.5, -1.95], [1.08, 1.38, -2.5, -1.95], K, [D('r', 0, 0.15, 1, 0.6, C1), D('t', 0, 0, 0.06, 1, C1), D('t', 0.94, 0, 1, 1, C1)]));   // alerón
-  return compile(parts);
+  return compile(parts, full);
 }
 function vw(c, dark) {                                // Volkswagen Escarabajo: cúpula redonda y guardafangos
   const fender = (x, z) => P([0.24, 0.3, z - 0.55, z + 0.55], [0.14, 0.82, z - 0.3, z + 0.3], c, [], x);
@@ -1927,6 +1951,7 @@ function headlights(night) {
 }
 function render() {
   ctx.setTransform(S, 0, 0, S, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (state === 'garage') { drawGarage(); return; }
   // La cámara se aleja con suavidad al pasar de 3 a 4 carriles
   const n = lanesAt(G.dist), kP = lerp(47, 39.5, n - 3);
   f = kP * ZP; camH = (VH * 0.79 - hor) / kP; camX = playerX() * 0.13; cx = VW / 2; curve = G.curve;
@@ -1954,7 +1979,8 @@ function render() {
    7. PANTALLAS
    ===================================================================== */
 let screenLock = 0, onGo = null;
-function showScreen(titles, html, btn, action) {
+function showScreen(titles, html, btn, action, garage = false) {
+  $('screen').classList.toggle('garage', garage);
   $('title').replaceChildren(...titles); $('info').innerHTML = html;
   $('go').replaceChildren(label(btn, 4, ['#1a1000'], null)); $('go').setAttribute('aria-label', btn);
   onGo = action; screenLock = performance.now() + 450;        // evita pulsar sin querer al terminar
@@ -1979,7 +2005,86 @@ function showMenu(n = unlocked()) {                    // flechas < > para elegi
     `<div class="lvbar">${arrow(-1, '&lt;')}<span>NIVEL ${level}${max < 2 ? ' · completa este para desbloquear el 2' : ''}</span>${arrow(1, '&gt;')}</div>` +
     'Desliza o toca un lado para cambiar de carril. Botón 🔫: dispara a los ladrones (pocas balas: recoge 🎯). Cada 10 coleccionables mejoran el Dardo 72.<br>En PC: <b>← →</b> o <b>A D</b>. Silencio: <b>M</b>. Pausa: <b>P</b>.' +
     `<details class="coll"><summary>MIS PREMIOS ${myRewards().length}/12 ${myRewards().map(i => REWARDS[i][0]).join('')}</summary><ul>${Object.entries(REWARDS).map(([i, [icon, name, perk]]) => owns(+i) ? `<li>${icon} <b>${name}</b>: ${perk}</li>` : `<li>🔒 Nivel ${i}</li>`).join('')}</ul></details>` +
-    `<br><button type="button" class="shopb">TIENDA 💰 $${fmt(cash())}</button>` + (owns(12) ? `<button type="button" class="libre" aria-pressed="${freeMode}">MODO LIBRE: ${freeMode ? 'SÍ' : 'NO'}</button>` : ''), 'JUGAR', startGame);
+    `<br><button type="button" class="shopb">⚙ CONFIGURACIÓN · GARAJE</button>` + (owns(12) ? `<button type="button" class="libre" aria-pressed="${freeMode}">MODO LIBRE: ${freeMode ? 'SÍ' : 'NO'}</button>` : ''), 'JUGAR', startGame);
+}
+/* --- Garaje: carro giratorio, piezas, carros, pintura y ajustes --------- */
+let gAng = 0.6, gDrag = null, gTab = 'piezas', gSel = 'susp', gConfirm = false, gPrev = -1, gLast = 0;
+const gModels = {}, gModel = hex => gModels[hex] || (gModels[hex] = dart(2, hex, true));
+const GSPOT = { susp: [-1.0, 0.4, 1.45, 'SUSPENSIÓN'], frenos: [1.0, 0.4, -1.45, 'FRENOS'], motor: [0, 1.0, 1.9, 'MOTOR'], muni: [0, 1.35, -2.0, 'CARGADOR'], blind: [1.05, 0.85, 0, 'BLINDAJE'] };
+const paintHex = i => { const pt = PAINTS[i] || PAINTS[0]; return pt[2] < 0 && !owns(12) ? PAINTS[0][1] : pt[1]; };
+function resetAll() {                                  // borra todo el progreso guardado
+  for (const k of ['ch_unlocked', 'ch_rewards', 'ch_best', 'ch_cash', 'ch_parts', 'ch_cars', 'ch_car', 'ch_paints', 'ch_paint']) { try { localStorage.removeItem(k); } catch (e) { /* sin acceso */ } }
+  freeMode = false; gPrev = -1; gSel = 'susp'; gTab = 'piezas'; gConfirm = false;
+}
+function showGarage(keep) {
+  state = 'garage';
+  const c = cash(), parts = jget('ch_parts', {}), cars = jget('ch_cars', [0]), paints = jget('ch_paints', [0]), curCar = jget('ch_car', 0), curPaint = jget('ch_paint', 0), eff = garage();
+  const btn = (id, txt, off) => `<button type="button" class="buy" data-id="${id}"${off ? ' disabled' : ''}>${txt}</button>`;
+  const tabs = [['piezas', 'PIEZAS'], ['carros', 'CARROS'], ['pintura', 'PINTURA'], ['ajustes', 'AJUSTES']].map(([k, t]) => `<button type="button" class="gt${gTab === k ? ' on' : ''}" data-tab="${k}">${t}</button>`).join('');
+  let body = '';
+  if (gTab === 'piezas') for (const k in PARTS) {
+    const [name, desc, prices] = PARTS[k], lv = parts[k] || 0, tot = prices.length, ef = eff[k];
+    const pips = Array.from({ length: tot }, (_, i) => i < lv ? '<span class="p">■</span>' : i < ef ? '<span class="b">■</span>' : '□').join('');
+    body += `<div class="gp${gSel === k ? ' sel' : ''}" data-sel="${k}"><div><b>${name}</b><span class="pips">${pips}</span><br><small>${desc}</small></div>${lv < tot ? btn('p:' + k, '$' + prices[lv], c < prices[lv]) : '<small>MÁX</small>'}</div>`;
+  }
+  else if (gTab === 'carros') CARS.forEach(([name, desc, price], i) => {
+    body += `<div class="gp"><div><b>🚗 ${name}</b><br><small>${desc}</small></div>${curCar === i ? '<small>EN USO</small>' : cars.includes(i) ? btn('c:' + i, 'USAR') : btn('c:' + i, '$' + price, c < price)}</div>`;
+  });
+  else if (gTab === 'pintura') {
+    const sel = gPrev >= 0 ? gPrev : curPaint, [pn, , pp] = PAINTS[sel], owned = pp <= 0 || paints.includes(sel);
+    body += '<div class="swatches">' + PAINTS.map(([n, hex, price], i) => price < 0 && !owns(12) ? '' :
+      `<button type="button" class="sw${sel === i ? ' on' : ''}" data-i="${i}" style="background:${hex}" aria-label="${n}"><i>${price <= 0 || paints.includes(i) ? (curPaint === i ? 'EN USO' : n) : '$' + price}</i></button>`).join('') + '</div>'
+      + `<div class="gstat">${pn} ` + (curPaint === sel ? '<small>EN USO</small>' : owned ? btn('q:' + sel, 'USAR ESTE COLOR') : btn('q:' + sel, 'COMPRAR $' + pp, c < pp)) + '</div>';
+  } else {
+    body += `<div class="set"><span>Sonido</span><button type="button" class="gbtn gsnd">${audio.muted ? 'APAGADO' : 'ENCENDIDO'}</button></div>`
+      + (owns(12) ? `<div class="set"><span>Modo libre</span><button type="button" class="gbtn libre">${freeMode ? 'SÍ' : 'NO'}</button></div>` : '')
+      + `<div class="set"><span>Nivel desbloqueado</span><b>${unlocked()} / 12</b></div><div class="set"><span>Premios</span><b>${myRewards().length} / 12</b></div>`
+      + `<div class="set"><span>Récord</span><b>${fmt(+store.get('ch_best') || 0)}</b></div>`
+      + (gConfirm ? `<div class="warn">¿Seguro? Se borrará TODO: niveles, premios, dinero, mejoras, carros y récord. No se puede deshacer.</div><button type="button" class="gbtn gcancel">CANCELAR</button><button type="button" class="danger gdoreset">SÍ, BORRAR TODO</button>`
+        : `<button type="button" class="danger greset">REINICIAR JUEGO</button>`);
+  }
+  showScreen([label('GARAJE', 6, SUNSET, '#5c1a0d')], `<div class="gwrap"><div class="ghead"><span>${CARS[curCar][0]}</span><b class="gmoney">💰 $${fmt(c)}</b></div><div class="gtabs">${tabs}</div><div class="gbody">${body}</div></div>`, 'VOLVER AL MENÚ', () => showMenu(level), true);
+  if (keep) $('info').querySelector('.gbody').scrollTop = keep;
+}
+function drawGarage() {                                // plataforma giratoria: el carro se gira de verdad y se puede arrastrar
+  const W = VW, H = VH, now = performance.now(), dt = Math.min(0.1, (now - (gLast || now)) / 1000); gLast = now;
+  if (!gDrag) gAng += dt * 0.55;
+  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0a0e1a'); bg.addColorStop(0.5, '#16203a'); bg.addColorStop(1, '#05070d');
+  ctx.fillStyle = bg; ctx.fillRect(-20, -20, W + 40, H + 40);
+  const cxg = W / 2, cyg = H * 0.31, un = W * 0.15, D = 14, ca = Math.cos(gAng), sa = Math.sin(gAng), cp = Math.cos(0.3), sp = Math.sin(0.3);
+  const pr = (x, y, z) => { y -= 0.7; const xr = x * ca + z * sa, zr = -x * sa + z * ca, yy = y * cp + zr * sp, zz = zr * cp - y * sp + D, k = un * D / zz; return [cxg + xr * k, cyg - yy * k, zz]; };
+  const beam = ctx.createRadialGradient(cxg, cyg - H * 0.12, 8, cxg, cyg, W * 0.75); beam.addColorStop(0, 'rgba(150,200,255,.28)'); beam.addColorStop(1, 'rgba(150,200,255,0)');
+  ctx.fillStyle = beam; ctx.fillRect(0, 0, W, H * 0.62);
+  const fl = pr(0, 0, 0), rx = un * 3.9, ry = rx * 0.34;                // plataforma
+  ctx.fillStyle = 'rgba(10,16,30,.9)'; ctx.beginPath(); ctx.ellipse(fl[0], fl[1] + un * 0.3, rx, ry, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(25,232,255,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(fl[0], fl[1] + un * 0.3, rx, ry, 0, 0, 7); ctx.stroke();
+  ctx.fillStyle = 'rgba(127,233,255,.8)';
+  for (let i = 0; i < 36; i++) { const a = i * Math.PI / 18 + gAng * 0.5; ctx.fillRect(fl[0] + Math.cos(a) * rx * 1.12 - 1.5, fl[1] + un * 0.3 + Math.sin(a) * ry * 1.12 - 1.5, 3, 3); }
+  const model = gModel(paintHex(gPrev >= 0 ? gPrev : jget('ch_paint', 0))), polys = [];
+  let vis = true, depth = 0;
+  for (const o of model) {
+    if (o.txt) continue;
+    const p = o.p, pts = []; let dz = 0, area = 0;
+    for (let i = 0; i < p.length; i += 3) { const q = pr(p[i], p[i + 1], p[i + 2]); pts.push(q); dz += q[2]; }
+    dz /= pts.length;
+    if (o.face) {
+      for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
+      vis = area * o.face < 0; depth = dz; if (!vis) continue; polys.push([dz, pts, o.c]);
+    } else if (vis) polys.push([depth - 0.02, pts, o.c]);
+  }
+  polys.sort((a, b) => b[0] - a[0]);
+  for (const [, pts, col] of polys) {
+    ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
+    ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 0.7; ctx.stroke();
+  }
+  if (gTab === 'piezas' && GSPOT[gSel]) {                              // marca la pieza elegida sobre el carro
+    const [x, y, z, name] = GSPOT[gSel], q = pr(x, y, z), pulse = 0.5 + 0.5 * Math.sin(now / 220), left = q[0] < cxg, ex = left ? 22 : W - 22, ey = q[1] - un * 1.5;
+    ctx.strokeStyle = '#19e8ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q[0], q[1], 11 + 4 * pulse, 0, 7); ctx.stroke();
+    ctx.fillStyle = 'rgba(25,232,255,.35)'; ctx.beginPath(); ctx.arc(q[0], q[1], 5, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(q[0], q[1] - 11); ctx.lineTo(q[0], ey); ctx.lineTo(ex, ey); ctx.stroke();
+    pxText(ctx, name, ex, ey - 34, 3, '#7fe9ff', left ? 0 : 1, '#07131f');
+    const ef = garage()[gSel]; pxText(ctx, 'NIVEL ' + ef + ' / ' + PARTS[gSel][2].length, ex, ey - 12, 2, "#ffd21f", left ? 0 : 1, '#07131f');
+  }
 }
 function showShop(keep) {
   const c = cash(), parts = jget('ch_parts', {}), cars = jget('ch_cars', [0]), paints = jget('ch_paints', [0]), curCar = jget('ch_car', 0), curPaint = jget('ch_paint', 0);
@@ -1999,11 +2104,19 @@ function buyItem(kind, v) {
   if (kind === 'p') { const lv = parts[v] || 0, price = PARTS[v][2][lv]; if (price !== undefined && c >= price) { addCash(-price); parts[v] = lv + 1; store.set('ch_parts', JSON.stringify(parts)); } }
   else if (kind === 'c') { const i = +v; if (!cars.includes(i) && c >= CARS[i][2]) { addCash(-CARS[i][2]); cars.push(i); store.set('ch_cars', JSON.stringify(cars)); } if (cars.includes(i)) store.set('ch_car', i); }
   else { const i = +v, price = PAINTS[i][2]; if (!paints.includes(i) && price > 0 && c >= price) { addCash(-price); paints.push(i); store.set('ch_paints', JSON.stringify(paints)); } if (paints.includes(i) || price <= 0) store.set('ch_paint', i); }
-  const ul = $('info').querySelector('.shop'); showShop(ul ? ul.scrollTop : 0);
+  const ul = $('info').querySelector('.gbody'); showGarage(ul ? ul.scrollTop : 0);
 }
 $('info').addEventListener('click', e => {
   const bb = e.target.closest('.buy'); if (bb && !bb.disabled) { const [k, v] = bb.dataset.id.split(':'); buyItem(k, v); return; }
-  if (e.target.closest('.shopb')) { showShop(); return; } const b = e.target.closest('.lv'); if (b && !b.disabled) showMenu(level + +b.dataset.d); if (e.target.closest('.libre')) { freeMode = !freeMode; showMenu(level); } });
+  if (e.target.closest('.shopb')) { gTab = 'piezas'; gPrev = -1; gConfirm = false; showGarage(); return; }
+  const keep = () => { const g = $('info').querySelector('.gbody'); return g ? g.scrollTop : 0; };
+  const tab = e.target.closest('.gt'); if (tab) { gTab = tab.dataset.tab; gConfirm = false; showGarage(); return; }
+  const sw = e.target.closest('.sw'); if (sw) { gPrev = +sw.dataset.i; showGarage(keep()); return; }
+  if (e.target.closest('.gsnd')) { toggleMute(); showGarage(keep()); return; }
+  if (e.target.closest('.greset')) { gConfirm = true; showGarage(keep() + 200); return; }
+  if (e.target.closest('.gcancel')) { gConfirm = false; showGarage(); return; }
+  if (e.target.closest('.gdoreset')) { resetAll(); showMenu(1); return; }
+  const gp = e.target.closest('.gp'); if (gp && !e.target.closest('.buy')) { gSel = gp.dataset.sel; for (const li of $('info').querySelectorAll('.gp')) li.classList.toggle('sel', li === gp); return; } const b = e.target.closest('.lv'); if (b && !b.disabled) showMenu(level + +b.dataset.d); if (e.target.closest('.libre')) { freeMode = !freeMode; state === 'garage' ? showGarage() : showMenu(level); } });
 function startGame() {
   audio.init(); loadVoices(); stopVoice(); up = garage(); G = applyRewards(newGame()); state = 'play';
   perks = Object.fromEntries(myRewards().map(i => [i, true])); owns4 = !!perks[4]; $('screen').hidden = true; $('go').blur();
@@ -2069,6 +2182,9 @@ canvas.addEventListener('pointerup', e => {
   const r = canvas.getBoundingClientRect(); move(e.clientX < r.left + r.width / 2 ? -1 : 1);
 });
 canvas.addEventListener('pointercancel', e => touches.delete(e.pointerId));
+canvas.addEventListener('pointerdown', e => { if (state === 'garage') gDrag = { x: e.clientX }; });
+canvas.addEventListener('pointermove', e => { if (gDrag) { gAng += (e.clientX - gDrag.x) * 0.012; gDrag.x = e.clientX; } });
+for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => { gDrag = null; });
 
 let fireTimer = 0;                                      // mantener pulsado = ráfaga (la munición manda)
 const stopFire = () => { clearInterval(fireTimer); fireTimer = 0; };
@@ -2087,7 +2203,7 @@ window.addEventListener('keydown', e => {
   else if (k === 'p' || k === 'escape') state === 'paused' ? resume() : pause();
 });
 // Bloqueo de scroll, zoom, pull-to-refresh y menú contextual
-document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.coll ul, .shop'))) e.preventDefault(); }, { passive: false });   // la lista de premios sí se desliza
+document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.coll ul, .shop, .gbody'))) e.preventDefault(); }, { passive: false });   // la lista de premios sí se desliza
 for (const ev of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick', 'dragstart', 'selectstart'])
   document.addEventListener(ev, e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
