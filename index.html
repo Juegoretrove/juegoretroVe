@@ -219,6 +219,18 @@ const REWARDS = {
 const myRewards = () => { try { return JSON.parse(store.get('ch_rewards')) || []; } catch (e) { return []; } };
 const owns = n => myRewards().includes(n);
 const giveReward = n => { if (!owns(n)) store.set('ch_rewards', JSON.stringify([...myRewards(), n])); };
+// Coleccionable de cada nivel (sustituye a la moneda), poderes y luz de cada tramo del día
+const ITEMS = { 1: ['☕', 'Cafés'], 2: ['🍓', 'Fresas'], 3: ['🌽', 'Maíces'], 4: ['🍌', 'Plátanos'], 5: ['🥭', 'Mangos'], 6: ['🥟', 'Empanadas'],
+  7: ['🍫', 'Cacaos'], 8: ['🥔', 'Papas'], 9: ['🌼', 'Frailejones'], 10: ['🐚', 'Conchas'], 11: ['🥥', 'Cocos'], 12: ['💎', 'Diamantes'] };
+const EMO = { turbo: ['🚀', '#ff8a1f'], magnet: ['🧲', '#19e8ff'], shield: ['🛡️', '#ffd21f'] };
+const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+const N0 = [0, 0, 0, 0];     // [r, g, b, opacidad] al inicio de cada sector: amanecer, día, tarde, noche, neblina…
+const TONES = { 1: [[255, 170, 90, .18], N0, N0, [255, 110, 60, .22]], 2: [N0, [180, 200, 230, .12], [255, 140, 70, .18], [15, 25, 70, .4]],
+  3: [N0, [160, 180, 200, .14], [170, 190, 210, .2], N0], 4: [[255, 200, 120, .12], N0, N0, [255, 120, 60, .25]],
+  5: [[255, 235, 170, .1], N0, [255, 170, 80, .14], [255, 120, 70, .24]], 6: [N0, N0, [255, 150, 70, .15], [255, 120, 70, .2]],
+  7: [[40, 90, 60, .2], [30, 70, 50, .28], [20, 50, 45, .3], [40, 80, 70, .15]], 8: [N0, N0, [20, 30, 60, .2], [255, 190, 120, .12]],
+  9: [[180, 200, 230, .2], [190, 210, 235, .28], [200, 215, 235, .3], [180, 200, 230, .14]], 10: [N0, N0, [255, 170, 80, .16], [255, 100, 60, .3]],
+  11: [N0, [255, 200, 120, .1], [255, 140, 70, .2], [20, 25, 80, .4]], 12: [[30, 40, 70, .28], [40, 50, 80, .25], N0, [255, 170, 90, .2]] };
 let freeMode = false;                 // Modo Libre: vidas sin límite (se gana en el nivel 12)
 let level = 1, L = LEVELS[1], SECTORS = L.sectors;
 function setLevel(n) { level = n; L = LEVELS[n]; SECTORS = L.sectors; }
@@ -600,7 +612,9 @@ function newGame() {
     lane: 1, lp: 1, lastMove: -9, pd: 0, inv: 0, alive: true,
     cars: [], items: [], parts: [], floats: [], banner: null,
     spawnAt: 85, safe: 1, nextSafe: 1, breather: false,
-    queue: [[0.11, 'x2'], [0.29, 'heart'], [0.38, 'x2'], [0.58, 'x2'], [0.69, 'heart'], [0.8, 'x2']],
+    queue: [[0.11, 'x2'], [0.17, 'magnet'], [0.2, 'turbo'], [0.29, 'heart'], [0.33, 'shield'], [0.38, 'x2'], [0.45, 'magnet'], [0.5, 'turbo'], [0.58, 'x2'], [0.64, 'shield'],
+      [0.69, 'heart'], [0.75, 'magnet'], [0.8, 'x2'], [0.85, 'turbo']],
+    obs: [], turbo: 0, magnet: 0,
     carLvl: 1, lvlT: 0, sector: 0, row: 0, cued: false, pedQ: L.pedQ.slice(), pedMark: null, ped: null,
     shake: 0, flash: 0, flashColor: '#fff', stateT: 0, curve: 0, carSpark: 0
   };
@@ -665,6 +679,10 @@ function spawnRow(d, quiet) {
   const gap = lerp(...SECTORS[sec].c, q) * gapT;
 
   if (quiet) return gap;
+  if (n > 1 && Math.random() < 0.14 + p * 0.1) {       // conos y baches en un carril libre; llegan junto con su fila
+    const opts = free.filter(l => !taken.includes(l));
+    if (opts.length) G.obs.push({ type: Math.random() < 0.55 ? 'cone' : 'hole', lp: pick(opts), d: Math.min(d * G.v / G.closing, 225) });
+  }
   // Coleccionables en el hueco entre filas
   if (G.queue.length && p >= G.queue[0][0]) {
     const type = G.queue.shift()[1];
@@ -728,6 +746,11 @@ function collect(it) {
     audio.fx('life'); burst(x, 1, z, 26, ['#2f8bff', '#8fd0ff', '#fff'], 8, 0.24, 0.8);
     if (G.lives < MAX_LIVES) { G.lives++; G.floats.push({ txt: '+1 LIFE', x, t: 0, color: '#7cc4ff' }); }
     else addScore(500, 'MAX', '#7cc4ff');
+  } else if (EMO[it.type]) {
+    audio.fx(it.type === 'shield' ? 'life' : 'x2'); burst(x, 1, z, 26, ['#fff', EMO[it.type][1]], 8, 0.24, 0.8);
+    if (it.type === 'turbo') { G.turbo = 4; banner('¡TURBO!', 'INVENCIBLE', C.orange, 1.5); }
+    else if (it.type === 'magnet') { G.magnet = 8; G.floats.push({ txt: 'IMÁN', x, t: 0, color: C.cyan }); }
+    else { G.shield = 1; G.floats.push({ txt: 'ESCUDO', x, t: 0, color: C.yellow }); }
   } else {
     G.x2 = X2_TIME + (perks[10] ? 3 : 0); audio.fx('x2'); burst(x, 1, z, 26, ['#ff3fa4', '#ffa6d6', '#fff'], 8, 0.24, 0.8);
     G.floats.push({ txt: 'x2', x, t: 0, color: C.pink });
@@ -746,7 +769,7 @@ function update(dt) {
   const ease = 1 - Math.exp(-dt * (state === 'dying' ? 3 : 1.6));
   G.v += (tv - G.v) * ease; G.closing += (tc - G.closing) * ease;
   const v = G.v * G.slow, closing = state === 'dying' ? G.v - 15 : G.closing - G.v * (1 - G.slow);
-  G.dist += v * dt;
+  G.dist += v * dt * (G.turbo > 0 ? 1.3 : 1);
   // Curvas: suaves a la derecha en Petare, casi recta en La Urbina, pronunciadas en Altamira
   const st = sectorT(G.dist), i0 = Math.min(2, st | 0), at = a => lerp(a[i0], a[i0 + 1], st - i0);
   G.bend = (L.bend ? L.bend[0] + at(L.bend[1]) * Math.sin(G.dist * L.bend[2]) : level === 2 ?0.2 + at([0.9, 1.3, 1.5, 0.8]) * Math.sin(G.dist * 0.017) : at([0.45, 0, 0, 0]) + at([0.4, 0.25, 1, 0.4]) * Math.sin(G.dist * 0.0125)) * clamp(G.dist / 150, 0, 1) * clamp((LEN + 60 - G.dist) / 300, 0, 1);
@@ -760,6 +783,7 @@ function update(dt) {
   G.lv = (G.lp - before) / dt;
   if (G.inv > 0) G.inv -= dt;
   if (G.x2 > 0 && live) G.x2 = Math.max(0, G.x2 - dt);
+  if (live) { G.turbo = Math.max(0, G.turbo - dt); G.magnet = Math.max(0, G.magnet - dt); if (G.turbo > 0) G.inv = Math.max(G.inv, 0.12); }
   const px = playerX();
   if (G.alive && G.carSpark > 0) {     // chispas del escape y las ruedas al derrapar
     G.carSpark -= dt;
@@ -810,8 +834,17 @@ function update(dt) {
   }
   for (const it of G.items) {
     it.d -= closing * dt;
-    if (live && !it.dead && Math.abs(it.d) < 2.4 && Math.abs(laneX(it.lp, G.dist + it.d) - px) < (perks[8] && it.type === 'coin' ? 3.6 : 1.5)) collect(it);
+    if (live && !it.dead && Math.abs(it.d) < 2.4 && Math.abs(laneX(it.lp, G.dist + it.d) - px) < (it.type === 'coin' ? (G.magnet > 0 ? 5 : perks[8] ? 3.6 : 1.5) : 1.5)) collect(it);
   }
+  for (const o of G.obs) {                             // obstáculos fijos en la vía: conos y baches
+    o.d -= v * dt;
+    if (live && !o.dead && Math.abs(o.d) < 1.6 && Math.abs(laneX(o.lp, G.dist + o.d) - px) < 1.3) {
+      o.dead = true; const ox = laneX(o.lp, G.dist + o.d);
+      if (G.turbo > 0 || G.inv > 0) { addScore(100, 'BOOM', C.orange); burst(ox, 0.6, ZP + o.d, 12, ['#ff7a1f', '#fff'], 6, 0.2, 0.5); }
+      else { G.slow = o.type === 'hole' ? 0.35 : 0.6; G.shake = 0.5; audio.fx('skid'); vibrate(40); G.floats.push({ txt: o.type === 'hole' ? '¡BACHE!' : '¡CONO!', x: ox, t: 0, color: '#ffc400' }); burst(ox, 0.4, ZP + o.d, 10, o.type === 'hole' ? ['#555', '#222'] : ['#ff7a1f', '#fff'], 6, 0.2, 0.5); }
+    }
+  }
+  G.obs = G.obs.filter(o => !o.dead && o.d > -12);
   G.cars = G.cars.filter(c => !c.dead && c.d > -12 && c.d < 260);
   G.items = G.items.filter(i => !i.dead && i.d > -12 && i.d < 260);
 
@@ -1452,6 +1485,14 @@ function drawItem(it) {
   ground(x - 0.55, x + 0.55, z - 0.4, z + 0.4, 'rgba(0,0,0,.45)');
   const co = Math.cos(t), w = Math.max(0.1, Math.abs(co)), th = Math.sin(t) * Math.sign(co || 1) * 0.2 * k;
   if (it.type === 'coin') {
+    glow(X, Y, k * 1.2, '#ffe9a0', 0.28);
+    ctx.save(); ctx.translate(X, Y); ctx.scale(Math.max(0.4, w), 1); ctx.font = Math.round(1.6 * k) + 'px ' + EMOJI_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(ITEMS[level][0], 0, 0); ctx.restore();
+  } else if (EMO[it.type]) {
+    glow(X, Y, k * 2.4, EMO[it.type][1], 0.8);
+    ctx.save(); ctx.translate(X, Y); ctx.scale(Math.max(0.5, w), 1); ctx.font = Math.round(2 * k) + 'px ' + EMOJI_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(EMO[it.type][0], 0, 0); ctx.restore();
+  } else if (false) {
     glow(X, Y, k * 1.35, '#ffc21f', 0.5);
     const R = 0.72 * k, oct = [[-.45, -1], [.45, -1], [1, -.45], [1, .45], [.45, 1], [-.45, 1], [-1, .45], [-1, -.45]];
     const face = (ox, m, color) => { ctx.fillStyle = color; ctx.beginPath(); for (const [a, b] of oct) ctx.lineTo(X + ox + a * R * w * m, Y + b * R * m); ctx.fill(); };
@@ -1473,12 +1514,24 @@ function drawItem(it) {
   }
   ctx.globalAlpha = 1;
 }
+function drawObs(o) {
+  const z = ZP + o.d; if (z < NEAR + 1) return;
+  const x = laneX(o.lp, G.dist + o.d); ctx.globalAlpha = clamp((SPAWN + 60 - o.d) / 30, 0, 1);
+  if (o.type === 'hole') { ground(x - 1.1, x + 1.1, z - 0.9, z + 0.9, '#8a8a8e'); ground(x - 0.85, x + 0.85, z - 0.7, z + 0.7, '#0c0c10'); }
+  else {
+    box(x - 0.5, x + 0.5, 0, 0.18, z - 0.5, z + 0.5, '#2a2a2e', '#2a2a2e', '#1a1a1d'); box(x - 0.32, x + 0.32, 0.18, 1.05, z - 0.32, z + 0.32, '#ff9a3a', '#ff6a1a', '#c24a0c');
+    box(x - 0.34, x + 0.34, 0.5, 0.7, z - 0.34, z + 0.34, '#ffffff', '#ffffff', '#dddddd');
+  }
+  ctx.globalAlpha = 1;
+}
 function drawPlayer() {                                // el Dardo 72
   if (!G.alive) return;
   const z = ZP + G.pd, x = playerX(), k = f / z, lv = G.lv || 0, lvl = G.carLvl;
-  if (G.inv > 0 && Math.sin(G.time * 38) > 0.25) return;
+  if (G.inv > 0 && G.turbo <= 0 && Math.sin(G.time * 38) > 0.25) return;
   const yaw = clamp(lv * 0.028, -0.5, 0.5), roll = clamp(-lv * 0.006, -0.12, 0.12), zr = z - 2.62;
   if (lvl > 3) glow(sx(x, z), sy(0, z), k * 2.8, C.cyan, 0.5);
+  if (G.shield) glow(sx(x, z), sy(0.9, z), k * 3.2, C.yellow, 0.35 + 0.1 * Math.sin(G.time * 8));
+  if (G.turbo > 0) glow(sx(x, z - 2.6), sy(0.6, z - 2.6), k * 2.6, C.orange, 0.8);
   ground(x - 1.65, x + 0.95, z - 2.55, z + 2.4, 'rgba(10,10,20,.45)');
   drawModel(SPECS.dart[lvl - 1], x, z, yaw, roll, Math.abs(Math.sin(G.time * 31)) * 0.02);
   const brake = G.slow < 0.95;
@@ -1561,6 +1614,7 @@ function drawDynamics() {
   const L = [];
   for (const c of G.cars) L.push([c.d, drawCar, c]);
   for (const i of G.items) L.push([i.d, drawItem, i]);
+  for (const o of G.obs) L.push([o.d, drawObs, o]);
   L.push([G.pd, drawPlayer]);
   if (G.ped) L.push([G.ped.s - G.dist, drawPeds]);
   const fz = LEN + 2 - G.dist; if (fz < SPAWN && fz + ZP > NEAR) L.push([fz, () => drawGantry(fz + ZP)]);
@@ -1605,10 +1659,12 @@ function drawHud() {
   pxText(ctx, 'LVL ' + G.carLvl, 20, by + 19, 2, '#7fe9ff');
   const pips = G.carLvl > 3 ? 10 : G.coins % 10; for (let i = 0; i < 10; i++) { ctx.fillStyle = i < pips ? C.yellow : '#2c4459'; ctx.fillRect(88 + i * 10, by + 20, 8, 12); }
   pxText(ctx, SECTORS[getSector(p)].name + ' ' + Math.floor(p * 100) + '%', VW - 20, by + 19, 2, '#fff', 1);
-  if (G.x2 > 0) {                                     // tiempo restante del multiplicador
-    const w = 130, q = G.x2 / X2_TIME, yy = by + 52; ctx.fillStyle = 'rgba(12,30,48,.8)'; ctx.fillRect(VW / 2 - 98, yy - 4, 194, 28); pxText(ctx, 'x2', VW / 2 - 88, yy, 3, '#ff7cc4');
-    ctx.fillStyle = '#4b1f3a'; ctx.fillRect(VW / 2 - 44, yy + 5, w, 10);
-    ctx.fillStyle = G.x2 < 1.5 && Math.sin(G.time * 24) > 0 ? '#fff' : C.pink; ctx.fillRect(VW / 2 - 44, yy + 5, w * q, 10);
+  let row = 0;                                        // poderes activos: tiempo restante
+  for (const [txt, val, max, col, dim] of [['x2', G.x2, X2_TIME, C.pink, '#4b1f3a'], ['TURBO', G.turbo, 4, C.orange, '#4a2a10'], ['IMAN', G.magnet, 8, C.cyan, '#10424a']]) {
+    if (val <= 0) continue;
+    const yy = by + 52 + row++ * 30; ctx.fillStyle = 'rgba(12,30,48,.8)'; ctx.fillRect(VW / 2 - 98, yy - 4, 194, 28); pxText(ctx, txt, VW / 2 - 88, yy, txt.length > 2 ? 2 : 3, col);
+    ctx.fillStyle = dim; ctx.fillRect(VW / 2 - 20, yy + 5, 110, 10);
+    ctx.fillStyle = val < 1.5 && Math.sin(G.time * 24) > 0 ? '#fff' : col; ctx.fillRect(VW / 2 - 20, yy + 5, 110 * val / max, 10);
   }
   // Mini-mapa vertical de la ruta
   const mx = VW - 18, y0 = VH * 0.63, y1 = VH * 0.43, Y = q => lerp(y0, y1, q), here = getSector(p);
@@ -1705,6 +1761,16 @@ function drawPrize(t) {                                // premio al llegar: la c
   for (const w of words) { const last = lines.length - 1; if ((lines[last] + ' ' + w).trim().length > 22) lines.push(w); else lines[last] = (lines[last] + ' ' + w).trim(); }
   lines.forEach((t2, i) => pxText(ctx, t2, x, VH * 0.62 + 52 + i * 34, 4, '#ff8f2e', 0.5));
 }
+function tone() {                                      // luz del momento: lerp entre los 4 tramos del nivel
+  const t = TONES[level] || [N0, N0, N0, N0], st = sectorT(G.dist), i = Math.min(2, st | 0), u = clamp(st - i, 0, 1);
+  return t[i].map((a, j) => lerp(a, t[i + 1][j], u));
+}
+function headlights(night) {
+  const x = playerX(), z0 = ZP + G.pd + 2.4, z1 = z0 + 55, g = ctx.createLinearGradient(0, sy(0, z0), 0, sy(0, z1));
+  g.addColorStop(0, 'rgba(255,244,190,' + 0.5 * night + ')'); g.addColorStop(1, 'rgba(255,244,190,0)');
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath();
+  ctx.moveTo(sx(x - 0.9, z0), sy(0, z0)); ctx.lineTo(sx(x + 0.9, z0), sy(0, z0)); ctx.lineTo(sx(x + 6, z1), sy(0, z1)); ctx.lineTo(sx(x - 6, z1), sy(0, z1)); ctx.fill(); ctx.restore();
+}
 function render() {
   ctx.setTransform(S, 0, 0, S, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   // La cámara se aleja con suavidad al pasar de 3 a 4 carriles
@@ -1714,9 +1780,15 @@ function render() {
   ctx.fillStyle = '#56575b'; ctx.fillRect(-20, -20, VW + 40, VH + 40);
   drawSky();
   drawRoad(); drawScenery(); drawKerbs(); drawStreaks(); drawDynamics(); drawFog();
+  const tn = tone();
+  if (tn[3] > 0.01) { ctx.fillStyle = 'rgba(' + (tn[0] | 0) + ',' + (tn[1] | 0) + ',' + (tn[2] | 0) + ',' + tn[3] + ')'; ctx.fillRect(-20, -20, VW + 40, VH + 40); }
+  const night = clamp((tn[3] - 0.18) / 0.14, 0, 1) * ((tn[0] + tn[1] + tn[2]) / 3 < 110 ? 1 : 0);
+  if (night > 0 && G.alive && state !== 'menu') headlights(night);
   ctx.setTransform(S, 0, 0, S, 0, 0);
   const gold = clamp(sectorT(G.dist) - 2, 0, 1);       // luz dorada de la tarde al llegar
   if (gold > 0) { ctx.globalAlpha = gold; ctx.fillStyle = gGold; ctx.fillRect(0, 0, VW, hor + 160); ctx.globalAlpha = 1; }
+  const vg = ctx.createRadialGradient(VW / 2, VH * 0.55, VH * 0.32, VW / 2, VH * 0.55, VH * 0.85);   // viñeta
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.32)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
   if (G.flash > 0) { ctx.globalAlpha = G.flash * 0.6; ctx.fillStyle = G.flashColor; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
   if (state !== 'menu' && state !== 'complete' && state !== 'over') { drawOverlayText(); drawHud(); }
   if (state === 'finish' && G.prized) drawPrize(G.stateT - 2.2);
@@ -1749,7 +1821,7 @@ function showMenu(n = unlocked()) {                    // flechas < > para elegi
     ? [label('CARACAS', 11, SUNSET, '#5c1a0d'), label('HIGHWAY', 11, ICE, '#0d2d6b'), label('PETARE - PLAZA VENEZUELA', 3, [C.yellow], '#07131f')]
     : [label('COTA MIL', 11, ['#e9ffd0', '#7ee05a', '#1f8a4c'], '#0d3320'), label('AV. BOYACA', 8, ICE, '#0d2d6b'), label('EL MARQUES - MARIPEREZ', 3, [C.yellow], '#07131f')],
     `<div class="lvbar">${arrow(-1, '&lt;')}<span>NIVEL ${level}${max < 2 ? ' · completa este para desbloquear el 2' : ''}</span>${arrow(1, '&gt;')}</div>` +
-    'Desliza o toca un lado de la pantalla para cambiar de carril. Cada 10 monedas mejoran el Dardo 72.<br>En PC: <b>← →</b> o <b>A D</b>. Silencio: <b>M</b>. Pausa: <b>P</b>.' +
+    'Desliza o toca un lado de la pantalla para cambiar de carril. Cada 10 coleccionables mejoran el Dardo 72.<br>En PC: <b>← →</b> o <b>A D</b>. Silencio: <b>M</b>. Pausa: <b>P</b>.' +
     `<details class="coll"><summary>MIS PREMIOS ${myRewards().length}/12 ${myRewards().map(i => REWARDS[i][0]).join('')}</summary><ul>${Object.entries(REWARDS).map(([i, [icon, name, perk]]) => owns(+i) ? `<li>${icon} <b>${name}</b>: ${perk}</li>` : `<li>🔒 Nivel ${i}</li>`).join('')}</ul></details>` +
     (owns(12) ? `<button type="button" class="libre" aria-pressed="${freeMode}">MODO LIBRE: ${freeMode ? 'SÍ' : 'NO'}</button>` : ''), 'JUGAR', startGame);
 }
@@ -1773,7 +1845,7 @@ function showComplete() {
   if (LEVELS[next] && unlocked() < next) store.set('ch_unlocked', next);
   $('live').textContent = 'Nivel ' + level + ' completado';
   showScreen([label('STAGE ' + level, 8, ICE, '#0d2d6b'), label('COMPLETE!', 9, SUNSET, '#3d0d5c')], table([
-    ['Monedas', `${G.coins} / ${G.coinsTotal}`], ['Pases al límite', G.near], ['Choques', G.crashes], ['Nivel del Dardo', G.carLvl + ' / 4'],
+    [ITEMS[level][1], `${G.coins} / ${G.coinsTotal}`], ['Pases al límite', G.near], ['Choques', G.crashes], ['Nivel del Dardo', G.carLvl + ' / 4'],
     ['Bonus por vidas', '+' + fmt(G.lifeBonus)], ['Tiempo', `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`],
     ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]) +
     `<div class="won">${G.newReward ? 'PREMIO DESBLOQUEADO' : 'TU PREMIO'}<br>${REWARDS[level][0]} <b>${REWARDS[level][1]}</b></div>`,LEVELS[next] ? 'SIGUIENTE NIVEL' : 'MENÚ', () => showMenu(LEVELS[next] ? next : level));
@@ -1781,7 +1853,7 @@ function showComplete() {
 function showOver() {
   state = 'over'; $('live').textContent = 'Game over';
   showScreen([label('GAME OVER', 9, ['#ffd0d0', '#ff4a5c', '#c2104a'], '#2a0618')], table([
-    ['Recorrido', Math.floor(progress() * 100) + '%'], ['Monedas', G.coins], ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]), 'REINTENTAR', startGame);
+    ['Recorrido', Math.floor(progress() * 100) + '%'], [ITEMS[level][1], G.coins], ['Récord', finalRecord()], ['PUNTUACIÓN', fmt(G.score), 1]]), 'REINTENTAR', startGame);
 }
 let pausedFrom = 'play';
 function pause() {
