@@ -222,7 +222,7 @@ const giveReward = n => { if (!owns(n)) store.set('ch_rewards', JSON.stringify([
 // Coleccionable de cada nivel (sustituye a la moneda), poderes y luz de cada tramo del día
 const ITEMS = { 1: ['☕', 'Cafés'], 2: ['🍓', 'Fresas'], 3: ['🌽', 'Maíces'], 4: ['🍌', 'Plátanos'], 5: ['🥭', 'Mangos'], 6: ['🥟', 'Empanadas'],
   7: ['🍫', 'Cacaos'], 8: ['🥔', 'Papas'], 9: ['🌼', 'Frailejones'], 10: ['🐚', 'Conchas'], 11: ['🥥', 'Cocos'], 12: ['💎', 'Diamantes'] };
-const EMO = { turbo: ['🚀', '#ff8a1f'], magnet: ['🧲', '#19e8ff'], shield: ['🛡️', '#ffd21f'] };
+const EMO = { turbo: ['🚀', '#ff8a1f'], shield: ['🛡️', '#ffd21f'] };
 const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
 const N0 = [0, 0, 0, 0];     // [r, g, b, opacidad] al inicio de cada sector: amanecer, día, tarde, noche, neblina…
 const TONES = { 1: [[255, 170, 90, .18], N0, N0, [255, 110, 60, .22]], 2: [N0, [180, 200, 230, .12], [255, 140, 70, .18], [15, 25, 70, .4]],
@@ -612,8 +612,8 @@ function newGame() {
     lane: 1, lp: 1, lastMove: -9, pd: 0, inv: 0, alive: true,
     cars: [], items: [], parts: [], floats: [], banner: null,
     spawnAt: 85, safe: 1, nextSafe: 1, breather: false,
-    queue: [[0.11, 'x2'], [0.17, 'magnet'], [0.2, 'turbo'], [0.29, 'heart'], [0.33, 'shield'], [0.38, 'x2'], [0.45, 'magnet'], [0.5, 'turbo'], [0.58, 'x2'], [0.64, 'shield'],
-      [0.69, 'heart'], [0.75, 'magnet'], [0.8, 'x2'], [0.85, 'turbo']],
+    queue: [[0.11, 'x2'], [0.2, 'turbo'], [0.29, 'heart'], [0.33, 'shield'], [0.38, 'x2'], [0.5, 'turbo'], [0.58, 'x2'], [0.64, 'shield'],
+      [0.69, 'heart'], [0.8, 'x2'], [0.85, 'turbo']],
     obs: [], turbo: 0, magnet: 0,
     carLvl: 1, lvlT: 0, sector: 0, row: 0, cued: false, pedQ: L.pedQ.slice(), pedMark: null, ped: null,
     shake: 0, flash: 0, flashColor: '#fff', stateT: 0, curve: 0, carSpark: 0
@@ -749,7 +749,6 @@ function collect(it) {
   } else if (EMO[it.type]) {
     audio.fx(it.type === 'shield' ? 'life' : 'x2'); burst(x, 1, z, 26, ['#fff', EMO[it.type][1]], 8, 0.24, 0.8);
     if (it.type === 'turbo') { G.turbo = 4; banner('¡TURBO!', 'INVENCIBLE', C.orange, 1.5); }
-    else if (it.type === 'magnet') { G.magnet = 8; G.floats.push({ txt: 'IMÁN', x, t: 0, color: C.cyan }); }
     else { G.shield = 1; G.floats.push({ txt: 'ESCUDO', x, t: 0, color: C.yellow }); }
   } else {
     G.x2 = X2_TIME + (perks[10] ? 3 : 0); audio.fx('x2'); burst(x, 1, z, 26, ['#ff3fa4', '#ffa6d6', '#fff'], 8, 0.24, 0.8);
@@ -1660,7 +1659,7 @@ function drawHud() {
   const pips = G.carLvl > 3 ? 10 : G.coins % 10; for (let i = 0; i < 10; i++) { ctx.fillStyle = i < pips ? C.yellow : '#2c4459'; ctx.fillRect(88 + i * 10, by + 20, 8, 12); }
   pxText(ctx, SECTORS[getSector(p)].name + ' ' + Math.floor(p * 100) + '%', VW - 20, by + 19, 2, '#fff', 1);
   let row = 0;                                        // poderes activos: tiempo restante
-  for (const [txt, val, max, col, dim] of [['x2', G.x2, X2_TIME, C.pink, '#4b1f3a'], ['TURBO', G.turbo, 4, C.orange, '#4a2a10'], ['IMAN', G.magnet, 8, C.cyan, '#10424a']]) {
+  for (const [txt, val, max, col, dim] of [['x2', G.x2, X2_TIME, C.pink, '#4b1f3a'], ['TURBO', G.turbo, 4, C.orange, '#4a2a10']]) {
     if (val <= 0) continue;
     const yy = by + 52 + row++ * 30; ctx.fillStyle = 'rgba(12,30,48,.8)'; ctx.fillRect(VW / 2 - 98, yy - 4, 194, 28); pxText(ctx, txt, VW / 2 - 88, yy, txt.length > 2 ? 2 : 3, col);
     ctx.fillStyle = dim; ctx.fillRect(VW / 2 - 20, yy + 5, 110, 10);
